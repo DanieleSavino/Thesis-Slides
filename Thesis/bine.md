@@ -9,9 +9,9 @@ layout: cover
 class: hlc-cover text-left
 ---
 
-<img src="/hlc-logo-full.png" class="c-hlc" alt="HLC Lab">
-<img src="/sapienza-logo.png" class="c-sap" alt="Sapienza Università di Roma">
-<img src="/hlc-stripes.png" class="c-stripes" alt="">
+<img :src="'./hlc-logo-full.png'" class="c-hlc" alt="HLC Lab">
+<img :src="'./sapienza-logo.png'" class="c-sap" alt="Sapienza Università di Roma">
+<img :src="'./hlc-stripes.png'" class="c-stripes" alt="">
 
 <div class="c-text">
   <div class="c-kick">Bachelor thesis · HLC Lab</div>

@@ -1,12 +1,13 @@
-<!-- HLC Lab footer, only for decks that set `hlcFooter: <text>` in the headmatter; hidden on cover/section slides -->
+<!-- logos use :src="./…" (page-relative, not rewritten by Vite) so they also load from the double-clickable build.
+     HLC Lab footer, only for decks that set `hlcFooter: <text>` in the headmatter; hidden on cover/section slides -->
 <template>
   <footer
     v-if="$slidev.configs.hlcFooter && !['cover', 'section', 'end'].includes($nav.currentLayout)"
     class="hlc-footer"
   >
-    <img src="/hlc-logo.png" alt="HLC Lab" class="f-hlc">
+    <img :src="'./hlc-logo.png'" alt="HLC Lab" class="f-hlc">
     <span class="sep" />
-    <img src="/sapienza-logo.png" alt="Sapienza Università di Roma" class="f-sap">
+    <img :src="'./sapienza-logo.png'" alt="Sapienza Università di Roma" class="f-sap">
     <span class="f-txt">{{ $slidev.configs.hlcFooter }}</span>
     <span class="f-num">{{ $nav.currentPage }}</span>
   </footer>
