@@ -3,9 +3,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "slidev build",
-    "dev": "slidev --open",
-    "export": "slidev export"
+    "dev": "slidev bine.md --open",
+    "build": "slidev build bine.md --base ./",
+    "export": "slidev export bine.md"
   },
   "dependencies": {
     "@slidev/cli": "^53.2.0",

@@ -1,0 +1,40 @@
+# Push a tag like v1.0 → GitHub release with the static site (zip) and a PDF of the deck.
+name: Release slides
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Thesis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Thesis/package-lock.json
+      - run: npm ci
+      # static site with relative paths: unzip anywhere and serve (python3 -m http.server)
+      - run: npm run build
+      - run: cd dist && zip -r ../bine-slides-html.zip .
+      # PDF, one page per click
+      - run: npm i --no-save playwright-chromium && npx playwright install --with-deps chromium
+      - run: npx slidev export bine.md --with-clicks --output bine-slides.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slides
+          path: |
+            Thesis/bine-slides-html.zip
+            Thesis/bine-slides.pdf
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Thesis/bine-slides-html.zip
+            Thesis/bine-slides.pdf

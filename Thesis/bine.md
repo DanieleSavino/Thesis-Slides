@@ -3,6 +3,7 @@ theme: default
 title: Implementation of Bine Tree Algorithms in NCCL for Multi-GPU Systems
 colorSchema: auto   # light/dark switch: press "d" (or bottom-left nav); use "light"/"dark" to lock one
 transition: fade
+routerMode: hash   # URLs like /#/16: deep links work on any static server
 hlcFooter: Bine Tree Algorithms in NCCL · Bachelor thesis
 layout: cover
 class: hlc-cover text-left
