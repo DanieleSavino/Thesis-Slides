@@ -20,7 +20,7 @@ jobs:
           cache: npm
           cache-dependency-path: Thesis/package-lock.json
       - run: npm ci
-      # static site with relative paths: unzip anywhere and serve (python3 -m http.server)
+      # static site, one classic script (Thesis/vite.config.ts): unzip and open index.html
       - run: npm run build
       - run: cd dist && zip -r ../bine-slides-html.zip .
       # PDF, one page per click

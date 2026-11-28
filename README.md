@@ -33,12 +33,9 @@ npm run export       # PDF (needs: npm i -D playwright-chromium)
 npx slidev export bine.md --with-clicks   # PDF with one page per click
 ```
 
-The built site has to be **served**. Opening `dist/index.html` by double-click gives a blank page, because browsers block
-JavaScript modules loaded from `file://`. Any static server works:
-
-```bash
-cd Thesis/dist && python3 -m http.server   # then http://localhost:8000
-```
+`dist/index.html` opens directly by double-click, with no server needed. `Thesis/vite.config.ts` builds the deck as one classic
+script instead of ES modules, because browsers refuse to load modules from `file://`. Serving `dist/` from any static
+server works too.
 
 Deep links look like `…/#/16?clicks=3`.
 
@@ -51,7 +48,7 @@ to a GitHub release:
 git tag v1.0 && git push origin v1.0
 ```
 
-The release then has `bine-slides-html.zip` (unzip and serve, see above) and `bine-slides.pdf`.
+The release then has `bine-slides-html.zip` (unzip, open `index.html`) and `bine-slides.pdf`.
 The workflow can also be started by hand from the Actions tab; the files are then on the run page.
 
 ## Structure
@@ -62,6 +59,7 @@ Thesis/
   bine.md              the deck: slides, click counts, speaker notes (in <!-- --> blocks)
   components/          one Vue component per figure, driven by :step="$clicks"
     *.json             benchmark data behind the results charts
+  vite.config.ts       single classic-script build, so dist/ opens from disk
   style.css            HLC theme: font, title/kicker sizes, cover layout, colour tokens
   global-bottom.vue    HLC / Sapienza footer (enabled by `hlcFooter:` in the headmatter)
   public/              logos, cover stripes, fonts (URW Gothic, the Century Gothic stand-in)
