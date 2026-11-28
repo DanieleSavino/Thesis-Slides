@@ -1,0 +1,48 @@
+/* Global helpers for bine.md (auto-loaded by Slidev). Light by default, dark via html.dark */
+:root {
+  --c-kicker: #2f6584; --c-card: #f1f5f9; --c-tint: #dbeafe; --c-dark: #0f2a44; --c-dark-fg: #f8fafc;
+  --c-accent: #38bdf8; --c-accent2: #1d4ed8;
+}
+html.dark {
+  --c-kicker: #86b4cf; --c-card: #1e293b; --c-tint: #1e3a5f; --c-dark: #0b1d31; --c-dark-fg: #f8fafc;
+  --c-accent: #38bdf8; --c-accent2: #60a5fa;
+}
+.kicker { color: var(--c-kicker); font-weight: 700; font-size: .9rem; margin-bottom: -.4rem; }
+.card { background: var(--c-card); border-radius: 8px; padding: .8rem 1rem; }
+.bg-tint { background: var(--c-tint); }
+.dark-card { background: var(--c-dark); color: var(--c-dark-fg); }
+.card.border-dashed { border: 2px dashed currentColor; background: transparent; }
+.accent { color: var(--c-accent); }
+.accent2 { color: var(--c-accent2); }
+.banner { background: var(--c-dark); color: var(--c-dark-fg); padding: .6rem 1.2rem; border-radius: 6px; font-weight: 600; }
+.cite { position: absolute; bottom: 44px; left: 3.5rem; font-size: .7rem; opacity: .55; }
+
+/* ===== HLC theme, matched 1:1 to the HLC PowerPoint template (SC26 Broadcom deck) =====
+   PDF is 960×540 pt, the canvas 980 px wide → 1 pt = 1.0208 px. Font: Century Gothic, URW Gothic bundled as fallback. */
+@font-face { font-family: 'HLC Gothic'; src: url('/fonts/URWGothic-Book.otf') format('opentype'); font-weight: 400; }
+@font-face { font-family: 'HLC Gothic'; src: url('/fonts/URWGothic-Demi.otf') format('opentype'); font-weight: 600 900; }
+.slidev-layout, .hlc-footer { font-family: 'HLC Gothic', sans-serif !important; }
+.slidev-layout { padding: 42.8px 44px 40px !important; color: #123447; }
+html.dark .slidev-layout { color: #e8f1f7; }
+.slidev-layout h1 { font-size: 30.6px !important; font-weight: 700; line-height: 1.21; color: #123447; margin: 0 0 1rem; }
+html.dark .slidev-layout h1 { color: #ffffff; }
+.kicker { font-size: 14.3px !important; line-height: 1.22; margin-bottom: .05rem !important; }
+.cite { left: 44px !important; bottom: 48px !important; }
+
+/* cover: HLC navy, logos top-left/right, stripes bottom-right (positions from the template) */
+.slidev-layout.hlc-cover { background: #1d4763 !important; color: #fff !important; padding: 0 !important; display: block !important; }
+.hlc-cover .c-hlc { position: absolute; left: 35.1px; top: 37.8px; width: 218.4px; }
+.hlc-cover .c-sap { position: absolute; left: 804.3px; top: 44.1px; width: 131.6px; }
+.hlc-cover .c-stripes { position: absolute; right: 0; bottom: 0; width: 402.2px; height: 316px; }
+.hlc-cover .c-text { position: absolute; left: 44.1px; top: 160.2px; width: 560px; }
+.hlc-cover .c-kick { font-size: 16.3px; font-weight: 700; color: #86b4cf; line-height: 19.8px; }
+.hlc-cover h1 { font-size: 28.6px !important; font-weight: 700; line-height: 34.3px !important; color: #fff !important; margin: 6.8px 0 0 !important; }
+.hlc-cover .c-place { position: absolute; left: 44.1px; top: 330.2px; font-size: 22.5px; color: #bcd8e8; line-height: 27.3px; }
+.hlc-cover .c-author { position: absolute; left: 44.1px; top: 457.7px; font-size: 16.3px; color: #fff; line-height: 19.8px; }
+.hlc-cover .c-contrib { position: absolute; left: 44.1px; top: 477.5px; font-size: 12.25px; color: #bcd8e8; line-height: 14.9px; }
+.stack { border-radius: 8px; padding: .55rem 1rem; text-align: center; font-weight: 600; }
+.stack.app { background: var(--c-card); }
+.stack.nccl { background: var(--c-dark); color: var(--c-dark-fg); }
+.algo { display: inline-block; border-radius: 6px; padding: .2rem .7rem; margin: .15rem; font-size: .85rem; background: rgba(255,255,255,.12); }
+.algo.new { border: 2px dashed #34d399; color: #34d399; background: transparent; }
+.arrow-down { text-align: center; opacity: .5; font-size: .8rem; line-height: 1.4; }
