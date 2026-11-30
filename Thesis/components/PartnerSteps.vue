@@ -5,11 +5,14 @@
  *   Binomial  log p steps, partners at distance 4, 2, 1 (crossing the ring)
  *   Bine      log p steps, partners at (modulo) distance 3, 1, 1
  * step (= $clicks): number of communication steps shown.
+ * sequential: the algorithms run one after the other (ring steps 1..7, then binomial 8..10);
+ *   a row not started yet is dimmed. Each row shows its α–β cost once it is done.
  */
 import { computed } from 'vue'
 
-const props = withDefaults(defineProps<{ step?: number; algos?: string[] }>(), {
+const props = withDefaults(defineProps<{ step?: number; algos?: string[]; sequential?: boolean }>(), {
   step: 0,
+  sequential: false,
   algos: () => ['ring', 'binomial', 'bine'],
 })
 
@@ -19,17 +22,17 @@ const mod = (x: number) => ((x % P) + P) % P
 const ringDist = (a: number, b: number) => Math.min(mod(a - b), mod(b - a))
 
 type Send = [number, number]
-const schedules: { name: string; key: string; sub: string; steps: Send[][] }[] = [
+const schedules: { name: string; key: string; sub: string; cost: string; steps: Send[][] }[] = [
   {
-    name: 'Ring', key: 'ring', sub: 'neighbours only · p−1 steps',
+    name: 'Ring', key: 'ring', sub: 'neighbours only · p−1 steps', cost: '(p − 1)(α + nβ)',
     steps: Array.from({ length: P - 1 }, (_, s) => [[s, s + 1]] as Send[]),
   },
   {
-    name: 'Binomial tree', key: 'binomial', sub: 'log₂p steps · far partners',
+    name: 'Binomial tree', key: 'binomial', sub: 'log₂p steps · far partners', cost: 'log₂p (α + nβ)',
     steps: [[[0, 4]], [[0, 2], [4, 6]], [[0, 1], [2, 3], [4, 5], [6, 7]]],
   },
   {
-    name: 'Bine tree', key: 'bine', sub: 'log₂p steps · close partners',
+    name: 'Bine tree', key: 'bine', sub: 'log₂p steps · close partners', cost: 'log₂p (α + nβ)',
     steps: [[[0, 3]], [[0, 7], [3, 4]], [[0, 1], [7, 6], [3, 2], [4, 5]]],
   },
 ]
@@ -41,15 +44,21 @@ const pos = (r: number) => {
   return { x: C + R * Math.cos(a), y: C + R * Math.sin(a) }
 }
 
-const rows = computed(() => schedules.filter((s) => props.algos.includes(s.key)).map((s) => {
-  const n = Math.min(props.step, s.steps.length)
+const rows = computed(() => {
+  let offset = 0
+  return schedules.filter((s) => props.algos.includes(s.key)).map((s) => {
+  const local = props.sequential ? props.step - offset : props.step
+  const waiting = props.sequential && local <= 0 && offset > 0
+  offset += s.steps.length
+  const n = Math.max(0, Math.min(local, s.steps.length))
   const has = new Set([0])
   const past: Send[] = []
   s.steps.slice(0, n).forEach((st) => st.forEach(([a, b]) => { has.add(b); past.push([a, b]) }))
-  const current = n > 0 && props.step <= s.steps.length ? s.steps[n - 1] : []
+  const current = n > 0 && local <= s.steps.length ? s.steps[n - 1] : []
   const hops = past.reduce((t, [a, b]) => t + ringDist(a, b), 0)
-  return { ...s, n, has, past, current, hops, done: n === s.steps.length }
-}))
+  return { ...s, n, has, past, current, hops, waiting, done: n === s.steps.length }
+  })
+})
 
 function chord(a: number, b: number) {
   const A = pos(a), B = pos(b)
@@ -63,8 +72,8 @@ const isCur = (cur: Send[], a: number, b: number) => cur.some(([x, y]) => x === 
 
 <template>
   <div class="ps">
-    <div v-for="row in rows" :key="row.key" class="cell">
-      <div class="name" :class="row.key">{{ row.name }}</div>
+    <div v-for="row in rows" :key="row.key" class="cell" :class="{ dim: row.waiting }">
+      <div class="name" :class="'a-' + row.key">{{ row.name }}</div>
       <div class="sub">{{ row.sub }}</div>
       <svg viewBox="0 0 190 190" width="190" height="190">
         <defs>
@@ -85,17 +94,20 @@ const isCur = (cur: Send[], a: number, b: number) => cur.some(([x, y]) => x === 
         <span class="done" :style="{ opacity: row.done ? 1 : 0 }">✓ done</span>
       </div>
       <div class="stat muted">Σ ring distance <b>{{ row.hops }}</b></div>
+      <div class="cost" :style="{ opacity: row.done ? 1 : 0 }">T = {{ row.cost }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .ps { display: flex; justify-content: center; gap: 5rem; }
-.cell { display: flex; flex-direction: column; align-items: center; }
+.cell { display: flex; flex-direction: column; align-items: center; transition: opacity .4s; }
+.cell.dim { opacity: .15; }
+.cost { margin-top: .3rem; font-size: 1rem; font-weight: 700; font-family: 'KaTeX_Main', 'Times New Roman', serif; font-style: italic; transition: opacity .4s; }
 .name { font-weight: 700; font-size: 1.05rem; }
-.name.ring { color: var(--ps-ring); }
-.name.binomial { color: var(--ps-binomial); }
-.name.bine { color: var(--ps-bine); }
+.name.a-ring { color: var(--ps-ring); }
+.name.a-binomial { color: var(--ps-binomial); }
+.name.a-bine { color: var(--ps-bine); }
 .sub { font-size: 0.75rem; opacity: 0.7; }
 .ring { fill: none; stroke: currentColor; stroke-opacity: 0.15; stroke-width: 2; }
 .node { fill: var(--ps-bg); stroke-width: 2.5; transition: fill .35s; }
@@ -110,6 +122,6 @@ const isCur = (cur: Send[], a: number, b: number) => cur.some(([x, y]) => x === 
 </style>
 
 <style>
-.ps { --ps-ring: #475569; --ps-binomial: #2563eb; --ps-bine: #059669; --ps-accent: #d97706; --ps-bg: #ffffff; }
-html.dark .ps { --ps-ring: #cbd5e1; --ps-binomial: #60a5fa; --ps-bine: #34d399; --ps-accent: #f59e0b; --ps-bg: #121212; }
+.ps { --ps-ring: #c2410c; --ps-binomial: #2563eb; --ps-bine: #059669; --ps-accent: #d97706; --ps-bg: #ffffff; }
+html.dark .ps { --ps-ring: #fb923c; --ps-binomial: #60a5fa; --ps-bine: #34d399; --ps-accent: #f59e0b; --ps-bg: #121212; }
 </style>

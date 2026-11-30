@@ -7,10 +7,7 @@ withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 
 const ITEMS = [
   { tag: 'Allreduce', what: 'Double Bine tree', why: 'two complementary trees remove the root bottleneck at large vectors', hurdle: 'hurdle: a load-balancing rule for trees without fixed arity', main: true },
-  { tag: 'Allreduce', what: 'Smarter roots and graph', why: 'balance fan-out and link load, build the graph on Bine’s edges', hurdle: 'today: bit reversal + NCCL ring graph' },
   { tag: 'Allgather · RS', what: 'Channel repartitioner', why: 'reassign work between channels as the window grows or shrinks', hurdle: 'pos-mode transfers past a few hundred kB; needs changes to NCCL’s channel model' },
-  { tag: 'PAT', what: 'Parallel factor + fused forward', why: 'more worker groups, forward a piece straight from its slot', hurdle: 'the gap to native PAT on small blocks' },
-  { tag: 'Bcast · Reduce', what: 'Wide-fan primitives, full sweep', why: 'pipeline to the first child, as in the allreduce; prototyped', hurdle: 'evaluate over channels, root, size, ranks, op' },
   { tag: 'Baseline', what: 'Plain binomial tree in NCCL', why: 'same kernels, same system', hurdle: 'separates the gain of Bine distances from that of a pipelined tree' },
 ]
 </script>

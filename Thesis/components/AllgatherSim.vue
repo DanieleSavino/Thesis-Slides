@@ -6,16 +6,19 @@
  *
  *   ring      r → r+1, one block per step, p−1 steps
  *   binomial  recursive doubling: r ↔ r xor 2^k, log₂p steps
+ *   bruck     PAT without buffer limit = Bruck, farthest dimension first: r → r − 2^(s−1−k), one direction
+ *   halving   distance-halving butterfly: r ↔ r xor 2^(s−1−k), far partners get the small messages
  *   bine      even r ↔ r + δ_k, odd r ↔ r − δ_k, δ = 1, −1, 3, … (mod p)
  *
  * step (= $clicks): number of steps shown. Counts blocks crossing the global link.
  */
 import { computed } from 'vue'
 
-type Algo = 'ring' | 'binomial' | 'bine'
-const props = withDefaults(defineProps<{ algos?: Algo[]; step?: number }>(), {
+type Algo = 'ring' | 'binomial' | 'halving' | 'bine' | 'bruck'
+const props = withDefaults(defineProps<{ algos?: Algo[]; step?: number; sequential?: boolean }>(), {
   algos: () => ['ring', 'binomial'],
   step: 0,
+  sequential: false,
 })
 
 const P = 8
@@ -31,6 +34,8 @@ interface Step { msgs: Msg[]; have: boolean[][] }
 const META: Record<Algo, { name: string; sub: string }> = {
   ring: { name: 'Ring', sub: 'neighbour → neighbour' },
   binomial: { name: 'Binomial', sub: 'recursive doubling' },
+  halving: { name: 'Butterfly', sub: 'distance halving: 4, 2, 1' },
+  bruck: { name: 'PAT', sub: 'Bruck, far → near: −4, −2, −1' },
   bine: { name: 'Bine', sub: 'partners at ±1, ∓1, ±3' },
 }
 
@@ -41,7 +46,14 @@ function simulate(algo: Algo): Step[] {
   for (let s = 0; s < nSteps; s++) {
     const next = have.map((h) => [...h])
     const msgs: Msg[] = []
-    if (algo === 'ring') {
+    if (algo === 'bruck') {
+      const d = 1 << (nSteps - 1 - s)
+      for (let r = 0; r < P; r++) {
+        const to = mod(r - d)
+        for (let b = 0; b < P; b++) if (have[r][b]) next[to][b] = true
+        msgs.push({ a: r, b: to, both: false, nAB: have[r].filter(Boolean).length, nBA: 0 })
+      }
+    } else if (algo === 'ring') {
       for (let r = 0; r < P; r++) {
         const to = mod(r + 1)
         next[to][mod(r - s)] = true
@@ -50,7 +62,8 @@ function simulate(algo: Algo): Step[] {
     } else {
       const delta = (1 - (-2) ** (s + 1)) / 3
       for (let r = 0; r < P; r++) {
-        const q = algo === 'binomial' ? r ^ (1 << s) : mod(r % 2 === 0 ? r + delta : r - delta)
+        const q = algo === 'binomial' ? r ^ (1 << s) : algo === 'halving' ? r ^ (1 << (nSteps - 1 - s))
+          : mod(r % 2 === 0 ? r + delta : r - delta)
         if (q < r) continue
         const ca = have[r].filter(Boolean).length
         const cb = have[q].filter(Boolean).length
@@ -64,7 +77,7 @@ function simulate(algo: Algo): Step[] {
   return out
 }
 
-const sims = Object.fromEntries((['ring', 'binomial', 'bine'] as Algo[]).map((a) => [a, simulate(a)])) as Record<Algo, Step[]>
+const sims = Object.fromEntries((['ring', 'binomial', 'halving', 'bine', 'bruck'] as Algo[]).map((a) => [a, simulate(a)])) as Record<Algo, Step[]>
 
 function totals(algo: Algo, upto: number) {
   let total = 0
@@ -100,21 +113,25 @@ function arc(m: Msg) {
 
 const uid = Math.random().toString(36).slice(2, 8)
 
-const rows = computed(() => props.algos.map((algo) => {
+// sequential: the rows run one after the other (row 2 starts when row 1 is done); a row not started is dimmed
+const rows = computed(() => { let offset = 0; return props.algos.map((algo) => {
   const steps = sims[algo]
-  const n = Math.min(props.step, steps.length)
+  const local = props.sequential ? props.step - offset : props.step
+  const waiting = props.sequential && offset > 0 && local <= 0
+  offset += steps.length
+  const n = Math.max(0, Math.min(local, steps.length))
   const have = n === 0 ? Array.from({ length: P }, (_, r) => Array.from({ length: P }, (_, b) => b === r)) : steps[n - 1].have
   const prev = n <= 1 ? Array.from({ length: P }, (_, r) => Array.from({ length: P }, (_, b) => b === r)) : steps[n - 2].have
-  const msgs = n > 0 && props.step <= steps.length ? steps[n - 1].msgs : []
-  return { algo, ...META[algo], n, total: steps.length, have, prev, msgs, done: n === steps.length, ...totals(algo, n) }
-}))
+  const msgs = n > 0 && local <= steps.length ? steps[n - 1].msgs : []
+  return { algo, ...META[algo], n, total: steps.length, have, prev, msgs, waiting, done: n === steps.length, ...totals(algo, n) }
+}) })
 </script>
 
 <template>
   <div class="ag">
-    <div v-for="row in rows" :key="row.algo" class="row">
+    <div v-for="row in rows" :key="row.algo" class="row" :class="{ dim: row.waiting }">
       <div class="who">
-        <div class="name" :class="row.algo">{{ row.name }}</div>
+        <div class="name" :class="'a-' + row.algo">{{ row.name }}</div>
         <div class="sub">{{ row.sub }}</div>
         <div class="steps">
           step <b>{{ row.n }}</b>/{{ row.total }}
@@ -151,7 +168,7 @@ const rows = computed(() => props.algos.map((algo) => {
 
       <div class="stats">
         <div class="k">blocks over the global link</div>
-        <div class="bar"><div class="fill" :class="row.algo" :style="{ width: `${(100 * row.xTotal) / MAX_TOTAL}%` }" /></div>
+        <div class="bar"><div class="fill" :class="'a-' + row.algo" :style="{ width: `${(100 * row.xTotal) / MAX_TOTAL}%` }" /></div>
         <div class="v"><b>{{ row.xTotal }}</b> total · busiest step <b>{{ row.peak }}</b> per direction</div>
       </div>
     </div>
@@ -160,11 +177,13 @@ const rows = computed(() => props.algos.map((algo) => {
 
 <style scoped>
 .ag { display: flex; flex-direction: column; gap: .4rem; }
-.row { display: grid; grid-template-columns: 120px auto 210px; align-items: center; gap: 1rem; }
+.row { display: grid; grid-template-columns: 120px auto 210px; align-items: center; gap: 1rem; transition: opacity .4s; }
+.row.dim { opacity: .15; }
 .name { font-weight: 700; font-size: 1.1rem; }
-.name.ring { color: var(--ag-ring); }
-.name.binomial { color: var(--ag-binomial); }
-.name.bine { color: var(--ag-bine); }
+.name.a-ring { color: var(--ag-ring); }
+.name.a-binomial, .name.a-halving { color: var(--ag-binomial); }
+.name.a-bruck { color: var(--ag-pat); }
+.name.a-bine { color: var(--ag-bine); }
 .sub { font-size: .72rem; opacity: .65; }
 .steps { font-size: .85rem; margin-top: .2rem; }
 .ok { color: var(--ag-bine); font-weight: 700; transition: opacity .3s; }
@@ -187,12 +206,13 @@ svg { overflow: visible; }
 .k { opacity: .7; }
 .bar { height: 10px; border-radius: 5px; background: var(--ag-grp); margin: .25rem 0; overflow: hidden; }
 .fill { height: 100%; border-radius: 5px; transition: width .5s; }
-.fill.ring { background: var(--ag-ring); }
-.fill.binomial { background: var(--ag-binomial); }
-.fill.bine { background: var(--ag-bine); }
+.fill.a-ring { background: var(--ag-ring); }
+.fill.a-binomial, .fill.a-halving { background: var(--ag-binomial); }
+.fill.a-bruck { background: var(--ag-pat); }
+.fill.a-bine { background: var(--ag-bine); }
 </style>
 
 <style>
-.ag { --ag-ring: #475569; --ag-binomial: #2563eb; --ag-bine: #059669; --ag-x: #dc2626; --ag-grp: #f1f5f9; }
-html.dark .ag { --ag-ring: #cbd5e1; --ag-binomial: #60a5fa; --ag-bine: #34d399; --ag-x: #f87171; --ag-grp: #1e293b; }
+.ag { --ag-ring: #c2410c; --ag-binomial: #2563eb; --ag-bine: #059669; --ag-x: #dc2626; --ag-grp: #f1f5f9; --ag-pat: #475569; }
+html.dark .ag { --ag-ring: #fb923c; --ag-binomial: #60a5fa; --ag-bine: #34d399; --ag-x: #f87171; --ag-grp: #1e293b; --ag-pat: #cbd5e1; }
 </style>

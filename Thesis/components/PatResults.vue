@@ -2,17 +2,20 @@
 /**
  * Bine allgather on the PAT machinery (thesis §6.8), SIMPLE, median latency, best strategy per point.
  *  left : Leonardo, 4 GPUs per node, p 4–64: Bine-PAT vs Bine butterfly vs NCCL ring
+ * only = 'four' | 'one' shows a single panel.
  *  right: MeluXina, 1 GPU per node, p 4–16: Bine-PAT vs native PAT vs NCCL ring (native PAT needs 1 rank per node)
- * step = $clicks selects the block size (1 kB → 16 kB → 1 MB); the buttons override it.
+ * step = $clicks selects the block size (1 kB → 16 kB → 1 MB, plus 64 MB with only = 'one'); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
+import { gain } from './gain'
 import D from './binePat.json'
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
+const props = withDefaults(defineProps<{ step?: number; only?: 'four' | 'one' }>(), { step: 0 })
 const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
-const BY_STEP = ['1kB', '16kB', '1MB']
+// the single 1-GPU-per-node panel also steps to 64 MB
+const BY_STEP = props.only === 'one' ? ['1kB', '16kB', '1MB', '64MB'] : ['1kB', '16kB', '1MB']
 const size = ref(BY_STEP[0])
-watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, 2)] }, { immediate: true })
+watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
 const lbl = (s: string) => s.replace('kB', ' kB').replace('MB', ' MB')
 
 const NAMES: Record<string, string> = { BP: 'Bine-PAT', BF: 'Bine butterfly', PAT: 'native PAT', RING: 'NCCL ring' }
@@ -22,12 +25,13 @@ const PANELS = [
   { key: 'one', title: '1 GPU per node', sub: 'MeluXina · native PAT runs only here', series: ['RING', 'PAT', 'BP'], vs: ['PAT', 'RING'] },
 ] as const
 
-const W = 400, H = 230, ML = 54, MR = 100, MT = 10, MB = 34
+const W = props.only ? 600 : 400, H = props.only ? 265 : 230, ML = 54, MR = 100, MT = 10, MB = 34
 const PW = W - ML - MR, PH = H - MT - MB
 const fmt = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 const tick = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 
-const panels = computed(() => PANELS.map((P) => {
+const LEGEND = ['BP', 'BF', 'PAT', 'RING'].filter((k) => PANELS.some((P) => (!props.only || P.key === props.only) && (P.series as readonly string[]).includes(k)))
+const panels = computed(() => PANELS.filter((P) => !props.only || P.key === props.only).map((P) => {
   const g = (D as any)[P.key]
   const ps: number[] = g.ps, n = ps.length - 1
   const xs = (p: number) => ML + (Math.log2(p) - 2) / Math.max(n, 1) * PW
@@ -55,7 +59,7 @@ const panels = computed(() => PANELS.map((P) => {
   const bp = g.BP[size.value][n]
   const chips = P.vs.map((k) => {
     const r = g[k][size.value][n] / bp
-    return { vs: SHORT[k], txt: Math.abs(r - 1) < 0.05 ? 'on par' : r >= 1 ? `Bine-PAT ${r.toFixed(1)}×` : `${SHORT[k]} ${(1 / r).toFixed(1)}×`, win: r >= 0.95 }
+    return { vs: SHORT[k], txt: Math.abs(r - 1) < 0.05 ? 'on par' : r >= 1 ? `Bine-PAT ${gain(r)}` : `${SHORT[k]} ${gain(1 / r)}`, win: r >= 0.95 }
   })
   return { ...P, ps, n, xs, ys, ser, chips, ticks }
 }))
@@ -74,7 +78,7 @@ function onMove(e: MouseEvent, key: string, n: number) {
       <span class="clbl">block</span>
       <button v-for="s in SIZES" :key="s" :class="{ on: size === s }" @click="size = s">{{ lbl(s) }}</button>
       <span class="legend">
-        <span class="sw s-BP" />Bine-PAT <span class="sw s-BF" />Bine butterfly <span class="sw s-PAT" />native PAT <span class="sw s-RING" />NCCL ring
+        <template v-for="k in LEGEND" :key="k"><span class="sw" :class="'s-' + k" />{{ NAMES[k] }} </template>
       </span>
     </div>
     <div class="panels">

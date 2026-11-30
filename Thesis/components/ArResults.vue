@@ -6,6 +6,7 @@
  * step = $clicks selects the size (1 kB → 16 kB → 1 MB → 4 MB → 64 MB; 256 kB only via its button); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
+import { gain } from './gain'
 import D from './bineAllreduce.json'
 
 const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
@@ -51,7 +52,7 @@ const chips = computed(() => {
   return [['SIMPLE', 'SIMPLE'], ['BEST', 'best protocol']].map(([pr, k]) => {
     const nccl = at(pr, 'TREE') <= at(pr, 'RING') ? 'TREE' : 'RING'
     const r = at(pr, nccl) / at(pr, 'BINE-TREE')
-    const t = Math.abs(r - 1) < 0.05 ? `on par with ${NAMES[nccl]}` : r >= 1 ? `Bine tree ${r.toFixed(1)}× vs ${NAMES[nccl]}` : `${NAMES[nccl]} ${(1 / r).toFixed(1)}×`
+    const t = Math.abs(r - 1) < 0.05 ? `on par with ${NAMES[nccl]}` : r >= 1 ? `Bine tree ${gain(r)} vs ${NAMES[nccl]}` : `${NAMES[nccl]} ${gain(1 / r)}`
     return { k, t, win: r >= 0.95 }
   })
 })

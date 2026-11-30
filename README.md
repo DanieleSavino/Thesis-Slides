@@ -70,27 +70,31 @@ Thesis/
 | # | Slide | Component |
 |---|---|---|
 | 1 | Cover | — |
-| 2 | Each level out: more hops, less bandwidth | `ScaleDiagram` |
-| 3 | Ring or binomial? Broadcast on 8 ranks | `PartnerSteps` |
-| 4 | Binomial vs Bine tree construction | `TreeBuild` |
-| 5 | Why port Bine to NCCL? | — |
-| 6 | Channels: parallel, but wired at init | `ChannelModel` |
-| 7 | Protocols: Simple, LL, LL128 | `ProtoCompare` |
-| 8 | Bine tree in NCCL: one table, every root | `BineTreeRun` |
-| 9 | Results: broadcast & reduce | `BineResults` |
-| 10 | Bine butterfly: a recursive doubling on positions | `BineButterfly` |
+| 2 | NCCL: how GPUs talk to each other | — |
+| 3 | Collectives: how GPUs combine their data (+ α–β model) | `CollectivesIntro` |
+| 4 | Ring or binomial? Broadcast on 8 ranks (ring, then binomial) | `PartnerSteps sequential` |
+| 5 | Binomial vs Bine tree construction | `TreeBuild` |
+| 6 | NCCL ring: pipelined chunks, linear latency | `RingPipe` |
+| 7 | Bine tree in NCCL: one table, every root | `BineTreeRun` |
+| 8 | Results: broadcast & reduce | `BineResults` |
+| 9 | Ring vs butterfly: same bytes, p − 1 vs log₂p steps | `AllgatherSim` (ring + halving) |
+| 10 | Channels: fixed slices, fixed connections | `ChannelModel` |
 | 11 | Splitting a window over channels: slice or pos | `ChannelSplit` |
 | 12 | Results: allgather & reduce-scatter | `BineResults set="ar"` |
-| 13 | Why PAT: pack the pieces, post once | `PatPack` |
-| 14 | Results: Bine-PAT vs butterfly, ring and native PAT | `PatResults` |
-| 15 | NCCL's double binary tree | `DoubleTree` |
-| 16 | Allreduce: butterfly or tree? | `ArCompare` |
-| 17 | Multi-root pipelined Bine tree | `BineArTree` |
-| 18 | Results: allreduce | `ArResults` |
-| 19 | Conclusions | `Conclusions` |
-| 20 | Future work | `FutureWork` |
+| 13 | PAT: Bruck, farthest first, bounded buffer | `PatHow` |
+| 14 | Bine on PAT: pack the pieces, post once | `PatPack` |
+| 15 | Results: Bine-PAT vs native PAT and ring, 1 GPU per node | `PatResults only="one"` |
+| 16 | Ring allreduce = reduce-scatter + allgather | `RingAllreduce` |
+| 17 | NCCL's double binary tree | `DoubleTree` |
+| 18 | Multi-root pipelined Bine tree | `BineArTree` |
+| 19 | Results: allreduce | `ArResults` |
+| 20 | Conclusions | `Conclusions` |
+| 21 | Future work | `FutureWork` |
 
-`AllgatherSim`, `TreeNet` and `Counter` are not used by the deck.
+Results slides show the α–β cost of each compared algorithm above the chart (`.costs` in `style.css`). Speedups below 2× are
+written as +x% (`components/gain.ts`).
+
+`ScaleDiagram`, `ArCompare`, `ProtoCompare`, `BineButterfly`, `TreeNet` and `Counter` are not used by the deck.
 
 Components and data files are in `Thesis/components/`.
 

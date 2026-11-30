@@ -6,7 +6,7 @@
  *  1 pipeline: chunk c goes up from depth d at slot c + (3 − d), the root reduces and turns it around,
  *    and it goes down to depth d at slot c + 2 + d; reduce and broadcast run at the same time on different chunks
  *  2 one root per channel: root of channel c = bit reversal of c (0, 4, 2, 6), tree rotated by the root
- *  3 fan-out: the s children of the root move from rank to rank
+ *  3 fan-out: the log₂p children of the root move from rank to rank
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 

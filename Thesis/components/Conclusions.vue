@@ -8,25 +8,25 @@ withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 const CARDS = [
   {
     coll: 'Broadcast · Reduce', how: 'Bine tree',
-    hero: '3.4–6.5×', heroSub: 'vs ring, 1 kB – 4 MB, 128 ranks',
+    hero: 'up to 4.9×', heroSub: 'vs ring, best protocol, 16 kB, 128 ranks',
     win: 'beats the ring from 1 kB once there are enough ranks',
     lose: 'ring wins at 64 MB (bandwidth-bound) and inside one node',
   },
   {
     coll: 'Allgather · Reduce-scatter', how: 'Bine butterfly',
-    hero: '+ constant', heroSub: 'per doubling of ranks, ring doubles',
+    hero: 'up to +90%', heroSub: 'vs ring, best protocol, 1 kB, 64 ranks',
     win: 'pays off in pos mode: small blocks, whole windows per channel',
     lose: 'slice mode: every strategy falls back to block-by-block',
   },
   {
     coll: 'Allgather on PAT', how: 'Bine schedule, PAT machinery',
-    hero: '1.55–1.74×', heroSub: 'vs ring, 1 GPU per node',
+    hero: 'up to +51%', heroSub: 'vs ring, best protocol, 16 kB, 1 GPU/node',
     win: 'layout no longer matters; 5–8 % faster than native PAT ≥ 1 MB',
     lose: 'native PAT faster on small blocks; not faster with 4 GPUs/node',
   },
   {
     coll: 'Allreduce', how: 'multi-root pipelined Bine tree',
-    hero: 'up to 1.39×', heroSub: 'vs best NCCL, 1 MB',
+    hero: 'up to +39%', heroSub: 'vs best NCCL, best protocol, 1 MB, 16 ranks',
     win: 'fastest at 1 MB on every scale, at 4 MB from 32 ranks; matches the NCCL tree up to 1 MB',
     lose: 'single tree per channel: 2.3× behind at 64 MB',
     main: true,

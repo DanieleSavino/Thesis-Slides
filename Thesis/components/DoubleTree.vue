@@ -6,7 +6,7 @@
  *  0 one pipelined binary tree (chunks stream down the edges)
  *  1 bytes sent per rank with one tree: leaves send nothing, internal ranks send every byte twice → 2 nβ
  *  2 the mirrored second tree, half the vector each → every rank sends ≈ n → (1 + d/k) nβ
- *  3 contrast with a Bine tree: binomial, the root sends each chunk s times (s nβ)
+ *  3 contrast with a Bine tree: binomial, the root sends each chunk log₂p times (log₂p nβ)
  */
 import { computed } from 'vue'
 
@@ -76,13 +76,13 @@ const BH = 62 // px per n
 
     <div class="notes">
       <div class="ln bad" :style="{ opacity: step >= 1 ? 1 : 0 }">
-        ✗ one binary tree: leaves never send, internal ranks send every byte twice → 2 nβ
+        ✗ one binary tree: leaves never send, internal ranks send every byte twice · T ≈ 2(k + d)(α + nβ/k) → 2nβ
       </div>
       <div class="ln ok" :style="{ opacity: step >= 2 ? 1 : 0 }">
-        ✓ two trees, half the vector each: every rank is internal once and a leaf once → every rank sends ≈ n → (1 + d/k) nβ
+        ✓ mirrored trees, half the vector each: every rank sends ≈ n · T ≈ 2(k + d) α + (1 + d/k) nβ
       </div>
       <div class="ln key" :style="{ opacity: step >= 3 ? 1 : 0 }">
-        a Bine tree is binomial: the root sends every chunk s = log₂p times → s nβ
+        allreduce = reduce + broadcast: 4(k + d) α + 2(1 + d/k) nβ · a Bine tree is binomial: the root sends every chunk log₂p times → log₂p nβ
       </div>
     </div>
   </div>

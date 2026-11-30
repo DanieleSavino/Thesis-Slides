@@ -46,3 +46,10 @@ html.dark .slidev-layout h1 { color: #ffffff; }
 .algo { display: inline-block; border-radius: 6px; padding: .2rem .7rem; margin: .15rem; font-size: .85rem; background: rgba(255,255,255,.12); }
 .algo.new { border: 2px dashed #34d399; color: #34d399; background: transparent; }
 .arrow-down { text-align: center; opacity: .5; font-size: .8rem; line-height: 1.4; }
+
+/* α–β cost strip under a title / above a chart: one row per algorithm, colour = its series colour */
+.costs { display: flex; justify-content: center; gap: 2.2rem; font-size: .9rem; flex-wrap: wrap; }
+.costs .k { font-weight: 700; margin-right: .4rem; }
+.costs .rg { color: #c2410c; } .costs .bine { color: #059669; } .costs .ntree { color: #475569; }
+html.dark .costs .rg { color: #fb923c; } html.dark .costs .bine { color: #34d399; } html.dark .costs .ntree { color: #cbd5e1; }
+.costs .katex { font-size: 1em; color: inherit; }

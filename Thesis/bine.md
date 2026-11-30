@@ -22,38 +22,85 @@ class: hlc-cover text-left
 <div class="c-contrib">Advisor: Prof. Daniele De Sensi</div>
 
 ---
-clicks: 2
+clicks: 3
 ---
 
-<div class="kicker">Motivation</div>
+<div class="kicker">Introduction</div>
 
-# Each level out: more hops, less bandwidth
+# NCCL: how GPUs talk to each other
 
-<ScaleDiagram :step="$clicks" class="mx-auto block mt-3" />
+<div class="grid grid-cols-[3fr_2fr] gap-8 mt-4 items-center">
+<div>
+  <div class="stack app">Training code<div class="text-xs font-normal opacity-70">PyTorch · JAX · Megatron-LM</div></div>
+  <div class="arrow-down">↓ “sum these gradients across all GPUs”</div>
+  <div class="stack nccl">
+    <div class="mb-1">NCCL <span class="text-xs font-normal opacity-70">NVIDIA Collective Communications Library</span></div>
+    <span class="algo">Ring</span><span class="algo">Tree</span><span class="algo">PAT</span>
+    <span v-click="3" class="algo new">Bine</span>
+  </div>
+  <div class="arrow-down">↓ moves the bytes over</div>
+  <div class="grid grid-cols-2 gap-2">
+    <div class="stack app">NVLink<div class="text-xs font-normal opacity-70">GPUs in the same server · fast</div></div>
+    <div class="stack app" style="color: #dc2626">InfiniBand / Ethernet<div class="text-xs font-normal opacity-70">between servers · slower, shared</div></div>
+  </div>
+</div>
 
+<div class="flex flex-col gap-3 text-sm">
+  <div class="card"><b>Many GPUs, one model.</b> Each GPU works on its share of the data; at every step they must combine their results.</div>
+  <div v-click="1" class="card"><b>MPI</b> is the standard communication library of supercomputers. <b>NCCL</b> is NVIDIA’s counterpart for GPUs: the one PyTorch and JAX call.</div>
+  <div v-click="2" class="card"><b>NCCL leans on rings:</b> the number of steps grows with the number of GPUs.</div>
+  <div v-click="3" class="card dark-card"><b>This thesis:</b> bring Bine (SC’25, up to 5× faster in MPI) into NCCL: few steps <i>and</i> close partners.</div>
+</div>
+</div>
 
-<div class="cite">D. De Sensi, “Every Hop Counts”, SC26</div>
+<!--
+Large models are trained on hundreds or thousands of GPUs. Each GPU computes on its part of the data, and after every step the GPUs must combine what they computed: typically summing the gradients. That communication is done by a library.
+[click] On supercomputers the standard is MPI. For GPUs, the library everyone uses is NVIDIA's NCCL: PyTorch, JAX and Megatron call it, never MPI. NCCL picks an algorithm (ring, tree, PAT) and moves the bytes over NVLink inside a server and InfiniBand between servers — the latter slower and shared.
+[click] NCCL relies mostly on rings, whose number of steps grows linearly with the number of GPUs.
+[click] Bine is a family of algorithms (SC'25) with a logarithmic number of steps and close partners, up to 5× faster in MPI, but it does not exist in NCCL. This thesis implements it there.
+-->
 
 ---
-clicks: 7
+clicks: 6
+---
+
+<div class="kicker">Introduction · Collectives</div>
+
+# Collectives: how GPUs combine their data
+
+<CollectivesIntro :step="$clicks" class="mt-2" />
+
+<!--
+A collective is a communication pattern in which all GPUs take part. These five are the ones of this thesis.
+[click] Broadcast: one GPU (the root) sends its data to all the others.
+[click] Reduce: the data of all GPUs is summed, the result lands on the root.
+[click] Allgather: each GPU has one piece, at the end everyone has all the pieces.
+[click] Reduce-scatter: the data is summed, and each GPU keeps one piece of the result.
+[click] Allreduce: everyone gets the full sum — the one that dominates training (gradient sum). It is a reduce-scatter followed by an allgather, or a reduce followed by a broadcast: we will see both.
+[click] To compare algorithms we use the classic latency–bandwidth model: sending m bytes costs α + mβ. α is a fixed cost per message (latency), β the time per byte. Algorithms differ in how many messages (α terms) and how many bytes (β terms) they need.
+-->
+
+---
+clicks: 10
 ---
 
 <div class="kicker">Partner selection</div>
 
 # Ring or binomial? Broadcast on 8 ranks
 
-<PartnerSteps :algos="['ring', 'binomial']" :step="$clicks" class="mt-4" />
+<PartnerSteps :algos="['ring', 'binomial']" sequential :step="$clicks" class="mt-4" />
 
-<div class="banner text-center mt-5">Ring: close partners, p−1 steps · Binomial: log₂p steps, far partners</div>
+<div class="banner text-center mt-4">Ring: close partners, p−1 steps · Binomial: log₂p steps, far partners</div>
 
 <!--
-Ring: always the neighbour, but 7 steps (linear in p).
-Binomial: done in 3 steps, but the first send crosses the whole ring (0→4).
-Can we keep log p steps with closer partners? → Bine.
+Same broadcast, two ways of choosing who sends to whom.
+[click ×7] Ring: always the neighbour, the whole vector hops p−1 = 7 times → (p−1)(α + nβ), linear in p.
+[click ×3] Binomial: done in log₂p = 3 steps → log₂p (α + nβ), but the first send crosses the whole ring (0→4).
+Same model cost for any binomial tree: the model ignores distance. Can we keep log p steps with closer partners? → Bine.
 -->
 
 ---
-clicks: 16
+clicks: 7
 zoom: 0.92
 ---
 
@@ -66,90 +113,35 @@ zoom: 0.92
 <div class="cite">Node labels = ranks, columns = the ring of 8 unrolled · D. De Sensi et al., <i>“Bine Trees: Enhancing Collective Operations by Optimizing Communication Locality”</i>, SC'25</div>
 
 <!--
-[click] Binomial, step 1: duplicate T0.
-[click] Shift by +1, attach: ranks 0-1.
-[click] Step 2: duplicate T1.
-[click] Shift by +2 (ranks 2,3), attach under 0.
-[click] Step 3: duplicate T2.
-[click] Shift by +4 (ranks 4-7), attach: edge 0→4 spans half the ranks.
-[click] Bine, step 1: duplicate T0.
-[click] Mirror (trivial for 1 node).
-[click] Place right: rank 1, distance 1.
-[click] Step 2: duplicate T1.
-[click] Mirror the copy around its centre.
-[click] Place it LEFT of 0: positions -1,-2, which on a ring of 8 are ranks 7,6 — root at distance 1.
-[click] Step 3: duplicate T2.
-[click] Mirror again.
-[click] Place right: ranks 2-5, root at distance 3 (Jacobsthal 1,1,3,5,11…).
-[click] Same shape/depth, shorter edges: total 12 vs 9, max hop 4 vs 3.
+[click] Binomial, step 1: duplicate T0, shift by +1, attach → ranks 0-1.
+[click] Step 2: duplicate, shift by +2 → ranks 2,3 under 0.
+[click] Step 3: duplicate, shift by +4 → ranks 4-7: edge 0→4 spans half the ranks.
+[click] Bine, step 1: duplicate, mirror (trivial), place right → rank 1, distance 1.
+[click] Step 2: duplicate, mirror, place LEFT of 0 → positions -1,-2 = ranks 7,6 on the ring: root at distance 1.
+[click] Step 3: duplicate, mirror, place right → ranks 2-5, root at distance 3 (Jacobsthal 1,1,3,5,11…).
+[click] Same shape and depth, shorter edges: total 12 vs 9, max hop 4 vs 3.
 -->
 
 ---
-
-<div class="kicker">This thesis</div>
-
-# Why port Bine to NCCL?
-
-<div class="grid grid-cols-[3fr_2fr] gap-8 mt-6 items-center">
-<div>
-  <div class="stack app">PyTorch · JAX · Megatron-LM</div>
-  <div class="arrow-down">↓ AllReduce · AllGather · Broadcast · …</div>
-  <div class="stack nccl">
-    <div class="mb-1">NCCL</div>
-    <span class="algo">Ring</span><span class="algo">Tree</span><span class="algo">…</span>
-    <span v-click="2" class="algo new">Bine</span>
-  </div>
-  <div class="arrow-down">↓</div>
-  <div class="grid grid-cols-2 gap-2">
-    <div class="stack app">NVLink<div class="text-xs font-normal opacity-70">scale-up</div></div>
-    <div class="stack app" style="color: #dc2626">InfiniBand / Ethernet<div class="text-xs font-normal opacity-70">scale-out, oversubscribed</div></div>
-  </div>
-</div>
-
-<div class="flex flex-col gap-3 text-sm">
-  <div class="card"><b>GPU training talks to NCCL, not MPI.</b> Bine exists for MPI (up to 5× faster, SC'25) but not here.</div>
-  <div v-click="1" class="card"><b>NCCL leans on rings</b>, whose step count grows linearly with the number of GPUs.</div>
-  <div v-click="2" class="card dark-card"><b>Goal:</b> log₂p steps <i>and</i> close partners, inside NCCL.</div>
-</div>
-</div>
-
----
-clicks: 1
+clicks: 3
 ---
 
-<div class="kicker">The NCCL model</div>
+<div class="kicker">Baseline · Broadcast & Reduce</div>
 
-# Channels: parallel, but wired at init
+# NCCL ring: pipelined chunks, linear latency
 
-<ChannelModel :step="$clicks" class="mt-4" />
+<RingPipe :step="$clicks" class="mt-10" />
 
 <!--
-A channel is NCCL's unit of parallelism: one thread block, its own slice of the buffer, its own connections.
-[click] Key constraint: the connections of a channel are created once, at communicator init. The kernel cannot open new ones, so every peer an algorithm needs must be connected up front.
+The NCCL ring for broadcast/reduce is a chain from the root; the vector is split in k chunks that follow each other.
+[click] After the first chunk reaches the last rank, a new chunk is delivered every slot: p + k − 2 slots of n/k bytes.
+[click] Latency term (p + k − 2)α: the first chunk needs p − 1 slots → linear in p, this is what hurts at scale for small/medium messages.
+[click] Bandwidth term ≈ nβ for large k: every link busy at every slot, independent of p. Reduce: same chain reversed.
+Optimal k* = √((p−2)nβ/α) → T* = (√((p−2)α) + √(nβ))².
 -->
 
 ---
-clicks: 4
----
-
-<div class="kicker">The NCCL model</div>
-
-# Protocols: Simple, LL, LL128
-
-<ProtoCompare :step="$clicks" class="mt-1" />
-
-<!--
-A protocol = how data and synchronisation are encoded in a slot.
-[click] Simple: raw data, then a memory fence, then the head/tail counter. Full bandwidth, but the fence + separate flag cost latency → large messages.
-[click] LL: every 8-byte store carries 4 B data + 4 B flag; the receiver polls the flag, no fence, consumes word by word → low latency, but half the bandwidth → small messages.
-[click] LL128: same idea on 128-byte lines (120 B data + 8 B flag), relies on NVLink delivering 128 B stores atomically and in order → near-Simple bandwidth with LL-like latency, only where the hardware guarantees it.
-[click] Payload per store: Simple 100%, LL 50%, LL128 93.75%.
-The algorithm/protocol pair is picked by NCCL's tuning model per message size; every pair is a separate compiled kernel.
-(Click the diagram to replay the animation.)
--->
-
----
-clicks: 2
+clicks: 3
 ---
 
 <div class="kicker">Implementation · Broadcast & Reduce</div>
@@ -161,10 +153,11 @@ clicks: 2
 <BineTreeRun :step="$clicks" class="mt-3" />
 
 <!--
-New algorithm NCCL_ALGO_BINE: root-0 send/recv tables (p × log p) stored in the channel, rotated for any root in O(1). Kernel runBine: one block per channel, walks the steps, calls Primitives with fan <1,0> or <0,1>. Edge labels = step.
-[click] Broadcast, chunk-outer: for each chunk walk steps 0..s−1; no sync between chunks, so chunk B leaves the root while A is still going down. Root busy every slot: sends each chunk 3 times.
-[click] Reduce, step-outer: for each step (s−1 → 0) the whole slice from one child before the next; parent can't start before the child is done → levels in series.
-Each rank sends or receives per step → store-and-forward; the root moves the buffer s = log₂p times. Bandwidth term stays s·n·β (no ring-like amortisation) → expect Bine to win small/medium, lose at large sizes.
+New algorithm NCCL_ALGO_BINE: root-0 send/recv tables (p × log p) stored in the channel, rotated for any root in O(1). One block per channel walks the steps; at each step a rank only sends or only receives (fan ⟨0,1⟩ / ⟨1,0⟩).
+[click] Broadcast: log₂p steps, each edge carries the whole buffer; the root sends n at every step. Reduce = same edges reversed, combining on the way up.
+[click] Cost: log₂p (α + nβ), for the reduce too. Against the ring: log₂p α instead of (p + k − 2)α, but log₂p nβ instead of ≈ nβ.
+[click] Two regimes (model, ring with optimal k): small n the tree wins by (p−1)/log₂p (18× at 128 ranks), large n the ring wins by log₂p. The crossover moves to larger sizes as p grows.
+Bine and binomial have the same cost in this model: Bine only changes how much traffic crosses the slow links.
 -->
 
 ---
@@ -175,40 +168,74 @@ clicks: 2
 
 # Bine vs NCCL ring, 4 → 128 GPUs
 
-<BineResults :step="$clicks" class="mt-1" />
+<div class="costs -mt-5">
 
-<div class="cite">MeluXina, 4× A100 per node, root 0, median of 40 runs · SIMPLE + LL = each at its best protocol · LL128 not enabled beyond one node</div>
+<span class="rg"><span class="k">NCCL ring</span>$(p+k-2)\,(\alpha + \tfrac{n}{k}\beta)$</span>
+
+<span class="bine"><span class="k">Bine tree</span>$\log_2 p\,(\alpha + n\beta)$</span>
+
+</div>
+
+<BineResults :step="$clicks" />
+
+<div class="cite">MeluXina, 4× A100 per node, root 0, median of 40 runs · NCCL protocols: SIMPLE = full bandwidth, LL = lower latency at half the bandwidth</div>
 
 <!--
+NCCL protocols, one line: SIMPLE moves raw data then a flag (full bandwidth, higher latency); LL attaches a flag to every 8 bytes (low latency, half the bandwidth). NCCL picks per size. "SIMPLE + LL" = each algorithm at its best protocol.
 Log-log, latency vs ranks. p=4 is a single node (NVLink only).
-Solid SIMPLE, dashed LL. Two speedups at p=128: SIMPLE only, and each algorithm with its best protocol.
-16 kB: ring O(p), Bine O(log p): 6.7× / 5.7× with SIMPLE; LL helps both, still 4.9× / 4.9×.
-[click] 1 MB: 4.9× / 3.5× with SIMPLE, but the ring keeps LL up to 4 MB while Bine collapses with LL after 16 kB (store-and-forward, no fused recv+send) → 1.4× / 1.1×.
-[click] 64 MB: bandwidth-bound, SIMPLE best for both: par in broadcast, ring 1.8× faster in reduce.
+Solid SIMPLE, dashed LL. Two gains at p=128: SIMPLE only, and each algorithm with its best protocol.
+16 kB, latency-bound: ring (p+k−2)α vs Bine log₂p α → 6.7× / 5.7× with SIMPLE; LL helps both, still 4.9× / 4.9×.
+[click] 1 MB: 4.9× / 3.5× with SIMPLE, but the ring keeps LL up to 4 MB while Bine collapses with LL after 16 kB (store-and-forward, no fused recv+send) → +40% / +10%.
+[click] 64 MB: bandwidth-bound, log₂p nβ vs ≈ nβ, SIMPLE best for both: on par in broadcast, ring +80% in reduce.
 LL128: NCCL doesn't enable it beyond one node on MeluXina, so no comparison across scales.
 -->
 
 
 ---
-clicks: 4
+clicks: 10
 ---
 
-<div class="kicker">Implementation · Allgather & Reduce-scatter</div>
+<div class="kicker">Background · Allgather & Reduce-scatter</div>
 
-# Bine butterfly: a recursive doubling on positions
+# Ring vs butterfly: same bytes, p − 1 vs log₂p steps
 
-<BineButterfly :step="$clicks" class="mt-2" />
+<div class="costs -mt-2 mb-2">
+
+<span class="rg"><span class="k">ring</span>$(p-1)\,\alpha + \tfrac{p-1}{p}\,n\beta$</span>
+
+<span class="ntree"><span class="k">butterfly</span>$\log_2 p\;\alpha + \tfrac{p-1}{p}\,n\beta$</span>
+
+</div>
+
+<AllgatherSim :algos="['ring', 'halving']" sequential :step="$clicks" class="mt-4" />
+
+<div class="cite">allgather shown · reduce-scatter = the same steps reversed, adding instead of copying, same cost · groups of 4 ranks joined by one global link</div>
 
 <!--
-Same Bine schedule idea, now a butterfly: every rank sends and receives at every step, with the same partner.
-Rows are the 8 ranks in position order; a filled cell is a block the rank holds.
-[click] Allgather: step k, 2^k blocks each way; rank 0 talks to 3, 7, 1 (rank distance 3, 1, 1 vs 4, 2, 1).
-In position space the held blocks are always an aligned range.
-[click] But the user buffer is in rank order: the same windows are scattered ({0,3} then {0,3,7,4}).
-That is what the four strategies solve: send (exchange before), permute (reorder at the end), block-by-block (one call per block), double send (distance-halving schedule, circular windows).
-[click] Reduce-scatter starts from the user buffer, in rank order: the input is redistributed into position order first (permute does it as a pre-step; send instead exchanges blocks at the end).
-[click] Then the time reverse runs: the window halves and partial sums merge.
-NCCL kernel: separate send and receive thread groups (fans ⟨0,1⟩ and ⟨1,0⟩), a barrier between steps.
+Allgather: every rank starts with its block of n/p and ends with all of them. Both algorithms move the same bytes, (p−1)/p n per rank: that's optimal.
+Ring (NCCL's): forward the block received at the previous step to r+1; p−1 steps → latency linear in p. Only 2 messages per step cross the group boundary: great locality.
+Butterfly (distance halving): exchange everything you hold with a partner at distance 4, 2, 1 → 1, 2, 4 blocks, log₂p steps. Biggest messages to the closest partner.
+[click ×7] Ring: 7 steps, one block per step to the neighbour; only 2 messages per step on the global link.
+[click] Butterfly step 0: distance 4, 1 block. Note the held blocks are strided ({0, 4}): not contiguous in the buffer.
+[click] Step 1: distance 2, 2 blocks. [click] Step 2: distance 1, 4 blocks: done in 3 steps instead of 7.
+Reduce-scatter: same patterns reversed, adding the received data instead of copying it.
+Bine butterfly: the same pattern with partners at distance 3, 1, 1 instead of 4, 2, 1. The price is the layout: the blocks a rank sends are not contiguous in the user buffer, so they have to be redistributed — four strategies (send, permute, block-by-block, double send), just cite them.
+-->
+
+---
+clicks: 2
+---
+
+<div class="kicker">The NCCL model · Channels</div>
+
+# Channels: fixed slices, fixed connections
+
+<ChannelModel :step="$clicks" class="mt-4" />
+
+<!--
+A channel is NCCL's unit of parallelism: one thread block, its own slice of the buffer, its own connections.
+[click] The partition is computed by the host before the kernel (continuous byte distribution) and never changes: a butterfly window halves or doubles at every step, the slice does not.
+[click] Second constraint: the connections of a channel are created once, at communicator init. The kernel cannot open new ones, so every peer an algorithm needs must be connected up front.
 -->
 
 ---
@@ -238,17 +265,46 @@ clicks: 2
 
 # Bine vs NCCL ring, 4 → 64 GPUs
 
-<BineResults set="ar" :step="$clicks" class="mt-1" />
+<div class="costs -mt-5">
+
+<span class="rg"><span class="k">NCCL ring</span>$(p-1)\,\alpha + \tfrac{p-1}{p}\,n\beta$</span>
+
+<span class="bine"><span class="k">Bine butterfly</span>$\log_2 p\;\alpha + \tfrac{p-1}{p}\,n\beta$</span>
+
+</div>
+
+<BineResults set="ar" :step="$clicks" />
 
 <div class="cite">Leonardo, 4× A100 per node, best Bine strategy per point, median of 40 runs · SIMPLE + LL = each at its best protocol · size = block per rank</div>
 
 <!--
 Bine with its best strategy at each point vs the ring.
-1 kB: ring doubles with p, Bine adds a constant: 2.9× / 3.1× with SIMPLE at 64 ranks; with LL for both still 1.2× / 1.9×.
-[click] 16 kB: SIMPLE 2.1× for Bine, but the ring with LL wins by 1.6–1.7×.
-[click] 1 MB and up: ring 1.3–1.8× faster at every p, the gap doesn't depend on p.
+1 kB: (p−1)α vs log₂p α — ring doubles with p, Bine adds a constant: 2.9× / 3.1× with SIMPLE at 64 ranks; with LL for both still +17% / +90%.
+[click] 16 kB: SIMPLE 2.1× for Bine, but the ring with LL wins by +60–70%.
+[click] 1 MB and up: ring +30–80% at every p, the gap doesn't depend on p.
 Same bandwidth term (p−1)/p·n·β: the difference is how data is moved — strided calls that burn whole FIFO steps (slice mode), plus a barrier per step; the ring streams full chunks through the fused recvCopySend.
 LL hurts Bine more again: smaller chunk → more calls, each a full step.
+-->
+
+---
+clicks: 4
+---
+
+<div class="kicker">Background · PAT</div>
+
+# PAT: a Bruck-style butterfly
+
+<PatHow :step="$clicks" class="mt-2" />
+
+<div class="cite">S. Jeaugey, “PAT: a new algorithm for all-gather and reduce-scatter operations at scale”, arXiv:2506.20252, 2025 · NCCL ≥ 2.23, 1 GPU per node only</div>
+
+<!--
+PAT = Parallel Aggregated Trees, NCCL's logarithmic allgather/reduce-scatter, next to the ring. It is Bruck's algorithm, a binomial butterfly, with the farthest dimension first: at each step a rank sends everything it holds to the rank 2^d before it. Data flows one way.
+[click] Step 0: distance 4, 1 block.
+[click] Step 1: distance 2, 2 blocks.
+[click] Step 2: distance 1, 4 blocks. log₂p steps, (p−1)/p n bytes: the butterfly cost. Reduce-scatter: the same steps reversed, the data halves at each step.
+[click] The problem: the data per step doubles or halves, but NCCL moves data through fixed-size slots. PAT works around it by packing many small pieces into one slot, and splitting a big step over several slots: next slide.
+In NCCL it exists only across nodes, so 1 GPU per node.
 -->
 
 ---
@@ -257,7 +313,7 @@ clicks: 3
 
 <div class="kicker">Implementation · Allgather on PAT</div>
 
-# Why PAT: pack the pieces, post once
+# Bine on PAT: pack the pieces, post once
 
 <PatPack :step="$clicks" class="mt-3" />
 
@@ -271,23 +327,41 @@ Cost: each piece is still a send + recv operation, executed in order by a single
 -->
 
 ---
-clicks: 2
+clicks: 3
 ---
 
 <div class="kicker">Results · Allgather on PAT</div>
 
-# Bine-PAT vs butterfly, ring and native PAT
+# Bine-PAT vs native PAT and ring, 1 GPU per node
 
-<PatResults :step="$clicks" class="mt-1" />
+<PatResults only="one" :step="$clicks" class="mt-2" />
 
-<div class="cite">Allgather, SIMPLE (PAT exists only for SIMPLE), best strategy per point, median of 40 runs · hover for values</div>
+<div class="cite">MeluXina, 1 A100 per node (native PAT runs only here), SIMPLE, best Bine strategy per point, median of 40 runs · hover for values</div>
 
 <!--
-Left, 4 GPUs per node: Bine-PAT is linear in p for small blocks (6–8 µs per added rank, like the ring): at 1 kB on 64 ranks the butterfly is 2.2× faster; still 1.3× faster than the ring.
-[click] 16 kB: butterfly 1.8× faster, ring 1.2× slower than Bine-PAT.
-[click] 1 MB+: full chunks in both, nothing to aggregate: within 3–14 % of the butterfly, ring 1.6× faster.
-Right, 1 GPU per node (only config where native PAT runs): same machinery, native PAT 1.5× faster at 1 kB → the gap is execution (parallel workers, receive-and-forward from the slot), not the schedule.
-Large blocks: all three within 8 %, Bine-PAT 5–8 % ahead of native PAT on 16 ranks — shorter Bine distances.
+Every transfer crosses the network; same PAT machinery for both, different schedule.
+1 kB: native PAT +14–47% faster than Bine-PAT up to 16 kB: Bine-PAT lacks the parallel factor and the receive-and-forward from the slot → the gap is execution, not schedule. Both well ahead of the ring with SIMPLE (18 µs per added rank): at 16 ranks Bine-PAT +55%.
+[click] 16 kB: Bine-PAT +74% vs ring at 16 ranks.
+[click] 1 MB: all three within 8 %, bandwidth-bound ((p−1)/p nβ for all).
+[click] 64 MB: Bine-PAT 8% ahead of native PAT on 16 ranks — shorter Bine distances matter when every transfer crosses the network.
+(With 4 GPUs per node, in the thesis: Bine-PAT is not faster than the butterfly kernels.)
+-->
+
+---
+clicks: 3
+---
+
+<div class="kicker">Baseline · Allreduce</div>
+
+# Ring allreduce = reduce-scatter + allgather
+
+<RingAllreduce :step="$clicks" class="mt-4" />
+
+<!--
+NCCL's default for large allreduces.
+[click] Reduce-scatter: p − 1 steps, at step t rank r sends block r − t to r + 1, which adds it; at the end rank r owns block r + 1 fully reduced.
+[click] Allgather: the reduced blocks go around the same ring.
+[click] Total 2(p−1)α + 2(p−1)/p nβ: bandwidth-optimal, latency linear in p. The butterfly version (Bine's large-vector allreduce) has the same bandwidth term with 2 log₂p α, but its windows change size at every step, which fights NCCL's fixed channel slices (we saw it in the allgather). Next: NCCL's other allreduce, a tree.
 -->
 
 ---
@@ -306,24 +380,7 @@ clicks: 3
 NCCL's algorithm for small and medium allreduces (the ring takes over for large ones): a reduce + broadcast on binary trees. One binary tree, pipelined: the vector streams down in chunks, at most 2 children per rank.
 [click] But in a broadcast the leaves never send: half the ranks leave their outgoing link idle, the internal ones send every byte twice → bandwidth term 2nβ, twice the ring.
 [click] Second tree = the first with ranks mirrored (r → p−1−r): internal ranks of one are the leaves of the other. Each tree carries half the vector, so every rank receives n and sends n → (1 + d/k) nβ, close to the ring, with tree latency.
-[click] A Bine tree is binomial: the root has s children and sends each chunk s times → s nβ. Keep this in mind for large vectors. Now: how to build the allreduce on Bine — butterfly or tree?
--->
-
----
-clicks: 3
----
-
-<div class="kicker">Implementation · Allreduce</div>
-
-# Allreduce: butterfly or tree?
-
-<ArCompare :step="$clicks" class="mt-2" />
-
-<!--
-How do we build the allreduce? Recall NCCL: the vector is split among the channels once, by the host, before the kernel; every channel runs the whole collective on its own slice. Zoom on channel 0: the butterfly cuts it into 2 loops × 8 blocks (one block per position).
-[click] Butterfly = reduce-scatter + allgather (Bine's large-vector allreduce). What rank 0 sends: reduce-scatter blocks 4–7, then 2–3, then 1; allgather 0, then 0–1, then 0–3. The window halves then doubles, so each step sends a different set of pieces, spread over the slice, one call per piece: 8, 4, 2, then 2, 4, 8. Exactly the slice/pos problem of the allgather, now in both halves.
-[click] Tree = reduce + broadcast on the Bine tree. At every level a rank sends or receives the whole slice of its channel, in the same chunks. Fixed amount per edge → the NCCL partition fits without changes, and chunks pipeline through the levels.
-[click] So the butterfly needs extra machinery for non-contiguous data (second partition, permutation, or PAT's staging and schedule thread); the tree needs none. That's why the allreduce goes on the tree.
+[click] A Bine tree is binomial: the root has log₂p children and sends each chunk log₂p times → log₂p nβ. Keep this in mind for large vectors. Next: the Bine tree allreduce, one root per channel.
 -->
 
 ---
@@ -339,7 +396,7 @@ clicks: 3
 <!--
 [click] One fused kernel: two thread groups per rank, reduce group (children → parent, recvReduceSend) and broadcast group (parent → children, recvCopySend); the root does recvReduceCopySend with all threads. Unlike the stand-alone reduce (step-outer), a rank receives from all its children at once, so chunk a is already coming down while b and c are still going up: levels and both directions overlap, primitives built once.
 [click] One root per channel: root of channel c = bit reversal of c (0, 4, 2, 6, …), the tree is the root-0 table rotated. Roots far apart even with few channels, so channels load different links.
-[click] Why: the root has s children and sends every chunk s times. With one root, rank 0 has the biggest fan-out in every channel; with one root per channel the fan-out is spread over the ranks.
+[click] Why: the root has log₂p children and sends every chunk log₂p times. With one root, rank 0 has the biggest fan-out in every channel; with one root per channel the fan-out is spread over the ranks.
 -->
 
 ---
@@ -350,18 +407,28 @@ clicks: 4
 
 # Bine tree vs NCCL tree, ring and Bine butterfly
 
-<ArResults :step="$clicks" class="mt-1" />
+<div class="costs -mt-5">
+
+<span class="rg"><span class="k">NCCL ring</span>$2(p-1)\,\alpha + 2\tfrac{p-1}{p}\,n\beta$</span>
+
+<span class="ntree"><span class="k">NCCL tree</span>$4(k+d)\,\alpha + 2(1+\tfrac{d}{k})\,n\beta$</span>
+
+<span class="bine"><span class="k">Bine tree</span>$O(k+\log_2 p)\,\alpha + O(\log_2 p\;n\beta)$</span>
+
+</div>
+
+<ArResults :step="$clicks" />
 
 <div class="cite">MeluXina, 4× A100 per node, median of 40 runs · right: each algorithm with its faster protocol (○ = LL) · hover for values</div>
 
 <!--
-Clicks step through 1 kB, 16 kB, 1 MB, 4 MB, 64 MB; chips at p=128 = Bine tree vs best NCCL (tree or ring), SIMPLE / best protocol.
-1 kB: SIMPLE 1.1× vs NCCL tree, 8.4× vs ring; with LL the NCCL tree wins (1.3×).
-[click] 16 kB: on par with the NCCL tree with SIMPLE; with LL NCCL tree 1.9× faster.
-[click] 1 MB: fastest algorithm overall from 16 ranks on, up to 1.39× vs best NCCL with SIMPLE (16 ranks); 1.2× at 128, 1.1× even with LL allowed.
-[click] 4 MB: Bine tree 1.2× at 128 with either protocol, fastest from 32 ranks on; the ring still ahead on 4–16 ranks by 14–22 %.
-[click] 64 MB: bandwidth-bound, root sends each chunk s times → ring and double binary tree 2.3× faster. Next step: two complementary Bine trees, like NCCL's double binary tree.
-Overall with SIMPLE: Bine tree fastest in 26 of 36 points. Butterfly: 1.2–6.1× slower than best NCCL — the fixed-partition cost of the previous slide.
+Clicks step through 1 kB, 16 kB, 1 MB, 4 MB, 64 MB; chips at p=128 = Bine tree vs best NCCL (tree or ring), SIMPLE / best protocol, gains below 2× as +x%.
+1 kB: SIMPLE +10% vs NCCL tree, 8.4× vs ring; with LL the NCCL tree wins (+30%).
+[click] 16 kB: on par with the NCCL tree with SIMPLE; with LL NCCL tree +90%.
+[click] 1 MB: fastest algorithm overall from 16 ranks on, up to +39% vs best NCCL with SIMPLE (16 ranks); +20% at 128, +10% even with LL allowed.
+[click] 4 MB: Bine tree +20% at 128 with either protocol, fastest from 32 ranks on; the ring still ahead on 4–16 ranks by 14–22 %.
+[click] 64 MB: bandwidth-bound, the root sends each chunk log₂p times (O(log₂p nβ) vs 2nβ) → ring and double binary tree 2.3× faster. Next step: two complementary Bine trees, like NCCL's double binary tree.
+Overall with SIMPLE: Bine tree fastest in 26 of 36 points. Butterfly: from +20% up to 6.1× slower than best NCCL — windows that change size every step, on channel slices fixed before the kernel.
 -->
 
 ---
@@ -376,14 +443,14 @@ clicks: 4
 
 <!--
 Four components, one consistent picture of where the Bine structure pays for itself inside NCCL.
-[click] Broadcast/reduce: at 128 ranks the tree already beats the ring at 1 kB, 3.4–6.5× up to 4 MB; the ring wins back only at 64 MB, bandwidth-bound. Fewer ranks → the win narrows to the middle sizes; on one node the ring always wins.
-[click] Allgather/reduce-scatter: the butterfly only pays off in pos mode, below nc·S. There Bine grows with p by a constant instead of doubling like the ring. In slice mode every strategy degrades to block-by-block.
-[click] PAT: removes the dependence on the layout, block-by-block becomes the best strategy. Not faster with 4 GPUs per node; with 1 GPU per node 1.55–1.74× vs ring, and 5–8 % faster than native PAT for blocks ≥ 1 MB at 16 ranks (shorter Bine distances). Native PAT still faster for small blocks (parallel factor, fused forward).
-[click] Allreduce, the main contribution: not one of the paper's allreduces (both butterfly-based), but reduce + broadcast on the Bine tree, rooted per channel. Fastest at 1 MB on every scale, at 4 MB from 32 ranks; the butterfly allreduce is 1.3–3.4× slower at 1 MB. Matches or beats the NCCL tree up to 1 MB.
+[click] Broadcast/reduce: at 128 ranks the tree beats the ring from 1 kB to 4 MB even when the ring may use LL, up to 4.9× (reduce, 16 kB; 6.7× SIMPLE-only); the ring wins back only at 64 MB, bandwidth-bound. Fewer ranks → the win narrows to the middle sizes; on one node the ring always wins.
+[click] Allgather/reduce-scatter: up to +90% vs the ring at its best protocol (reduce-scatter, 1 kB, 64 ranks; 3.1× SIMPLE-only). The butterfly only pays off in pos mode, below nc·S. There Bine grows with p by a constant instead of doubling like the ring. In slice mode every strategy degrades to block-by-block.
+[click] PAT: removes the dependence on the layout, block-by-block becomes the best strategy. Not faster with 4 GPUs per node; with 1 GPU per node up to +51% vs the ring at its best protocol (16 kB, 16 ranks; +55–74% SIMPLE-only), and 5–8 % faster than native PAT for blocks ≥ 1 MB at 16 ranks (shorter Bine distances). Native PAT still faster for small blocks (parallel factor, fused forward).
+[click] Allreduce, the main contribution: not one of the paper's allreduces (both butterfly-based), but reduce + broadcast on the Bine tree, rooted per channel. Fastest at 1 MB on every scale, at 4 MB from 32 ranks; the butterfly allreduce is +30% to 3.4× slower at 1 MB. Matches or beats the NCCL tree up to 1 MB.
 -->
 
 ---
-clicks: 6
+clicks: 3
 ---
 
 <div class="kicker">Future work</div>
@@ -393,10 +460,7 @@ clicks: 6
 <FutureWork :step="$clicks" />
 
 <!--
-[click] Double Bine tree: the single tree's root has log2 p children, so a bandwidth term growing with p — that's the 64 MB gap. The second tree exists for any root; the hard part is the balancing that makes NCCL's double binary tree work (every rank a leaf in one tree, internal in the other), which Bine trees, without fixed arity, don't give for free.
-[click] Roots are chosen once by bit reversal, which only spreads them apart; balancing fan-out and link load could close part of the gap where the NCCL tree still wins. The ring graph only approximates Bine's modular distance: search on the pairs Bine actually connects.
-[click] The pos/slice split exists because windows halve and double while NCCL's partition is fixed before the kernel. PAT tried the kernel-side answer; the partition itself is the lever left — a run-time channel repartitioner, at the cost of changes to NCCL's channel model.
-[click] Bine-PAT runs with parallel factor 1 and without the fused receive-and-forward: both already in native PAT, natural next steps, not a redesign.
-[click] Standalone reduce/broadcast: one wide-fan Primitives object per kernel, pipelining to the first child, prototyped; early runs helped only past the ring crossover. The full sweep is the work left.
+[click] Double Bine tree: the single tree's root has log₂p children, so a bandwidth term growing with p — that's the 64 MB gap. The second tree exists for any root; the hard part is the balancing that makes NCCL's double binary tree work (every rank a leaf in one tree, internal in the other), which Bine trees, without fixed arity, don't give for free.
+[click] The pos/slice split exists because windows halve and double while NCCL's partition is fixed before the kernel. A run-time channel repartitioner would let full-chunk transfers apply at every size, at the cost of changes to NCCL's channel model.
 [click] All comparisons are against NCCL's ring and double binary tree: a plain binomial tree under the same kernels would isolate Bine's shorter distances from the gain of a pipelined tree.
 -->

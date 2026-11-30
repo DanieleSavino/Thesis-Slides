@@ -7,8 +7,9 @@
  *   - Bine:     the copy is mirrored, then placed alternately right/left of the
  *               current tree; positions left of 0 wrap around the ring (−1 ≡ p−1).
  *
- * step (= $clicks): 0 → single node; each level j uses 3 clicks
- *   (1) duplicate, (2) mirror (Bine only), (3) attach; last click shows distances.
+ * step (= $clicks): 0 → single node; one click per level, binomial first (clicks 1..L), then Bine
+ *   (clicks L+1..2L); a click plays the level's sub-steps in sequence (duplicate, mirror for Bine, attach).
+ *   Click 2L+1 shows the distances.
  * A copy keeps the rank/colour of the node it was copied from until it lands,
  * then takes the rank of the column it lands in.
  */
@@ -106,7 +107,8 @@ function layout(kind: Kind, s: number): Layout {
 }
 
 // ---------- tweening ----------
-const DUR = 900
+const DUR = 600 // one sub-step (duplicate, mirror, attach)
+const DUR_L1 = 300 // the first level (0 → 0-1) is trivial: play it quickly
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 function mix(A: Layout, B: Layout, t: number): Layout {
@@ -121,25 +123,44 @@ function mix(A: Layout, B: Layout, t: number): Layout {
   }
 }
 
+// click → sub-step index (the old one-sub-step-per-click timeline); a click plays the sub-steps in between
+// level-1 sub-steps (binomial 1–2, Bine NB+1..NB+3) are short
+const durFor = (s: number) => (s <= 2 || (s > NB && s <= NB + 3) ? DUR_L1 : DUR)
+const target = (c: number) => (c <= 0 ? 0 : c <= L ? 2 * c : c <= 2 * L ? NB + 3 * (c - L) : LAST)
+const at = ref(target(props.step))
+let seq: ReturnType<typeof setTimeout> | undefined
+watch(() => props.step, (c) => {
+  clearTimeout(seq)
+  const t = target(c)
+  if (t <= at.value) { at.value = t; return }
+  const go = () => {
+    at.value++
+    if (at.value === NB + 2) at.value++ // Bine level 1: mirroring a single node does nothing, skip it
+    if (at.value < t) seq = setTimeout(go, durFor(at.value) + 60)
+  }
+  go()
+})
+
 const both = (s: number) => ({ binomial: layout('binomial', s), bine: layout('bine', s) })
-const cur = ref(both(props.step))
+const cur = ref(both(at.value))
 let raf = 0
 watch(
-  () => props.step,
+  at,
   (s) => {
     cancelAnimationFrame(raf)
     const from = cur.value
     const to = both(s)
     const t0 = performance.now()
+    const d = durFor(s)
     const tick = (now: number) => {
-      const t = ease(Math.min(1, (now - t0) / DUR))
+      const t = ease(Math.min(1, (now - t0) / d))
       cur.value = { binomial: mix(from.binomial, to.binomial, t), bine: mix(from.bine, to.bine, t) }
       if (t < 1) raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
   },
 )
-onBeforeUnmount(() => cancelAnimationFrame(raf))
+onBeforeUnmount(() => { cancelAnimationFrame(raf); clearTimeout(seq) })
 
 // ---------- drawing ----------
 const CW = 48 // column width
@@ -152,7 +173,7 @@ const H = TOP + (2 * L - 1) * RH + 22
 
 function panel(kind: Kind) {
   const { x, iv } = trees[kind]
-  const { j, p } = stage(kind, props.step)
+  const { j, p } = stage(kind, at.value)
   const minX = Math.min(...x)
   const px = (v: number) => 8 + CW / 2 + (v - minX) * CW
   const py = (v: number) => TOP + v * RH
@@ -167,7 +188,7 @@ function panel(kind: Kind) {
   const axisX = j > 0 ? (iv[j - 1][0] + iv[j - 1][1]) / 2 : 0
   return {
     kind, px, py, cols, j,
-    dim: kind === 'bine' && props.step >= 1 && props.step <= NB,
+    dim: kind === 'bine' && at.value >= 1 && at.value <= NB,
     isLink: (i: number) => i > 0 && (i & (i - 1)) === 0 && level(i) === j && p === 3,
     lay: cur.value[kind],
     wraps: cols.some((c) => c.on && c.pos < 0),
@@ -176,7 +197,7 @@ function panel(kind: Kind) {
     max: Math.max(...dists),
     dist: (i: number) => Math.abs(x[i] - x[parent(i)]),
     // binomial: distances as soon as its last level is attached; Bine: at the end
-    showDist: kind === 'binomial' ? props.step >= NB : props.step >= LAST,
+    showDist: kind === 'binomial' ? at.value >= NB : at.value >= LAST,
   }
 }
 const panels = computed(() => [panel('binomial'), panel('bine')])
@@ -186,7 +207,7 @@ function newRanks(kind: Kind, k: number) {
   return ids.filter((i) => level(i) === k).map((i) => x[i]).sort((a, b) => a - b)
 }
 const caption = computed(() => {
-  const s = props.step
+  const s = at.value
   if (s === 0) return 'Start: a tree with a single node T₀ (rank 0)'
   if (s >= LAST) return 'Same shape & depth, but Bine edges connect closer ranks on the ring'
   const kind: Kind = s <= NB ? 'binomial' : 'bine'

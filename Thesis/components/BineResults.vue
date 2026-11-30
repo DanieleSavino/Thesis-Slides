@@ -2,9 +2,10 @@
 /**
  * Bine vs NCCL ring, broadcast and reduce, MeluXina (4×A100 per node), root 0, median latency.
  * SIMPLE solid, LL dashed. Data: ~/Documents/meluxina/plots_backup (same runs as thesis §4.4), in µs.
- * step = $clicks selects the message size (16 kB → 1 MB → 64 MB); the buttons override it.
+ * step = $clicks selects the size (br: 16 kB → 1 MB → 64 MB; ar: 1 kB → 16 kB → 1 MB); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
+import { gain } from './gain'
 import BR from './bineBcastReduce.json'
 import AR from './bineAgRs.json'
 
@@ -21,7 +22,7 @@ const NP = PS.length - 1
 const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
 const BY_STEP = CFG.by
 const size = ref(BY_STEP[0])
-watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, 2)] }, { immediate: true })
+watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
 
 const W = 420, H = 250, ML = 54, MR = 16, MT = 12, MB = 34
 const PW = W - ML - MR, PH = H - MT - MB
@@ -41,7 +42,7 @@ const yTicks = computed(() => Array.from({ length: dom.value[1] - dom.value[0] +
 const fmt = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 const tick = (us: number) => (us >= 1000 ? `${us / 1000} ms` : `${us} µs`)
 
-const spTxt = (sp: number) => (Math.abs(sp - 1) < 0.05 ? 'on par' : sp >= 1 ? `Bine ${sp.toFixed(1)}×` : `Ring ${(1 / sp).toFixed(1)}×`)
+const spTxt = (sp: number) => (Math.abs(sp - 1) < 0.05 ? 'on par' : sp >= 1 ? `Bine ${gain(sp)}` : `Ring ${gain(1 / sp)}`)
 const panels = computed(() => CFG.colls.map(([c, name]) => {
   const line = (v: number[]) => v.map((u, k) => `${xs(PS[k])},${ys(u)}`).join(' ')
   const ser = KEYS.map(([a, pr]) => { const v = series(c, a, pr); return { k: a + pr, a: a.toLowerCase(), ll: pr === 'LL', v, pts: line(v) } })
