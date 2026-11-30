@@ -80,17 +80,17 @@ const full = (r: number, b: number) => state.value.c[r][b] === P
     <div class="side">
       <div class="ph" :class="{ hide: step < 1 }">
         <b>Reduce-scatter</b>: p − 1 steps, send n/p, add it → rank r owns block r + 1
-        <div class="f">(p − 1) α + <sup>p−1</sup>⁄<sub>p</sub> nβ</div>
+        <div class="f">(p − 1) α + nβ</div>
       </div>
       <div class="ph" :class="{ hide: step < 2 }">
         <b>Allgather</b>: the reduced blocks travel the same ring
-        <div class="f">(p − 1) α + <sup>p−1</sup>⁄<sub>p</sub> nβ</div>
+        <div class="f">(p − 1) α + nβ</div>
       </div>
       <table :class="{ hide: step < 3 }">
         <thead><tr><th>allreduce</th><th>latency</th><th>bandwidth</th></tr></thead>
         <tbody>
-          <tr class="rg"><td>Ring</td><td>2(p − 1) α</td><td>2 <sup>p−1</sup>⁄<sub>p</sub> nβ</td></tr>
-          <tr class="bf"><td>Butterfly</td><td>2 log₂p α</td><td>2 <sup>p−1</sup>⁄<sub>p</sub> nβ</td></tr>
+          <tr class="rg"><td>Ring</td><td>2(p − 1) α</td><td>2 nβ</td></tr>
+          <tr class="bf"><td>Butterfly</td><td>2 log₂p α</td><td>2 nβ</td></tr>
         </tbody>
       </table>
       <div class="key" :class="{ hide: step < 3 }">both bandwidth-optimal; the butterfly only cuts the steps</div>

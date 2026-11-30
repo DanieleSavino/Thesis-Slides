@@ -4,8 +4,8 @@
  * each channel = one thread block working on its own slice, with its own connections.
  * step = $clicks:
  *  0 channels at work
- *  1 the slice is fixed by the host before the kernel (CBD): no repartition between steps
- *  2 the connections are created once, at communicator init
+ *  1 both locks at once: the slice is fixed by the host before the kernel (CBD) and the
+ *    connections are created once, at communicator init
  */
 withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 
@@ -32,21 +32,19 @@ const WX0 = 250, WX1 = 640
         <rect :x="X0" :y="LY(c - 1) - 15" width="200" height="30" rx="6" class="block"
               :style="{ stroke: CH[c - 1], fill: `color-mix(in srgb, ${CH[c - 1]} 14%, var(--cm-bg))` }" />
         <text :x="X0 + 100" :y="LY(c - 1) + 4" class="btxt">channel {{ c - 1 }} · block {{ c - 1 }}</text>
-        <line :x1="WX0" :y1="LY(c - 1)" :x2="WX1" :y2="LY(c - 1)" class="wire" :class="{ conn: step >= 2 }" />
+        <line :x1="WX0" :y1="LY(c - 1)" :x2="WX1" :y2="LY(c - 1)" class="wire" :class="{ conn: step >= 1 }" />
         <rect v-for="k in 3" :key="k" :x="WX0" :y="LY(c - 1) - 6" width="22" height="12" rx="2" class="chunk"
               :style="{ fill: CH[c - 1], animationDelay: `${(k - 1) * 0.6 + (c - 1) * 0.15}s` }" />
-        <rect :x="WX1" :y="LY(c - 1) - 13" width="90" height="26" rx="5" class="peer" :class="{ conn: step >= 2 }" />
+        <rect :x="WX1" :y="LY(c - 1) - 13" width="90" height="26" rx="5" class="peer" :class="{ conn: step >= 1 }" />
         <text :x="WX1 + 45" :y="LY(c - 1) + 4" class="ptxt">peer(s)</text>
       </g>
       <text :x="(WX0 + WX1) / 2" :y="LY(0) - 22" class="lbl mid">connections</text>
-      <text :x="WX1 + 45" :y="LY(0) - 22" class="lbl mid lock" :style="{ opacity: step >= 2 ? 1 : 0 }">fixed at init 🔒</text>
+      <text :x="WX1 + 45" :y="LY(0) - 22" class="lbl mid lock" :style="{ opacity: step >= 1 ? 1 : 0 }">fixed at init 🔒</text>
     </svg>
     <div class="caption">
-      {{ step >= 2
-        ? 'Connections are created once, at init: every partner of every step must be connected up front'
-        : step >= 1
-          ? 'The slice of a channel never changes during the collective, even if the window of a step does'
-          : 'A channel = one thread block, its own slice, its own connections: channels run in parallel' }}
+      {{ step >= 1
+        ? 'Both are fixed before the kernel: the slice never changes, and every peer of every step must already be connected'
+        : 'A channel = one thread block, its own slice, its own connections: channels run in parallel' }}
     </div>
   </div>
 </template>
