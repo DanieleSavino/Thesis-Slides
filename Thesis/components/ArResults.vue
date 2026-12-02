@@ -2,11 +2,11 @@
 /**
  * Allreduce results (thesis §7.4): MeluXina, 4× A100 per node, p 4–128, median of 40 runs.
  * Panels: SIMPLE, and each algorithm at its best protocol (min of SIMPLE and LL per point, hollow marker = LL); series: Bine tree, NCCL tree, NCCL ring, Bine butterfly (send).
- * Chips at p = 128: Bine tree vs the best NCCL algorithm with SIMPLE, and with each at its best protocol.
+ * Chips at the scale where the Bine tree does best (p = 4 excluded, single node): Bine tree vs the best NCCL algorithm with SIMPLE, and with each at its best protocol.
  * step = $clicks selects the size (1 kB → 16 kB → 1 MB → 4 MB → 64 MB; 256 kB only via its button); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
-import { gain } from './gain'
+import { bestAt, gain } from './gain'
 import D from './bineAllreduce.json'
 
 const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
@@ -46,14 +46,16 @@ const panels = computed(() => ['SIMPLE', 'BEST'].map((pr) => {
   return { pr, ser, title: pr === 'BEST' ? 'Best protocol (SIMPLE or LL)' : 'SIMPLE' }
 }))
 
-// speedup of the Bine tree over the faster of NCCL tree and ring, naming which one it is
+// speedup of the Bine tree over the faster of NCCL tree and ring, naming which one it is, at the scale where the Bine tree does best
 const chips = computed(() => {
-  const at = (pr: string, a: string) => g(pr, a)[N]
   return [['SIMPLE', 'SIMPLE'], ['BEST', 'best protocol']].map(([pr, k]) => {
-    const nccl = at(pr, 'TREE') <= at(pr, 'RING') ? 'TREE' : 'RING'
-    const r = at(pr, nccl) / at(pr, 'BINE-TREE')
-    const t = Math.abs(r - 1) < 0.05 ? `on par with ${NAMES[nccl]}` : r >= 1 ? `Bine tree ${gain(r)} vs ${NAMES[nccl]}` : `${NAMES[nccl]} ${gain(1 / r)}`
-    return { k, t, win: r >= 0.95 }
+    const bt = g(pr, 'BINE-TREE'), tr = g(pr, 'TREE'), rg = g(pr, 'RING')
+    const nccl = tr.map((u, i) => Math.min(u, rg[i]))
+    const i = bestAt(nccl.map((u, j) => u / bt[j]))
+    const r = nccl[i] / bt[i]
+    const name = NAMES[tr[i] <= rg[i] ? 'TREE' : 'RING']
+    const t = r === 1 ? `equal to ${name}` : r > 1 ? `Bine tree ${gain(r)} vs ${name}` : `${name} ${gain(1 / r)}`
+    return { k, t, win: r >= 1, p: PS[i] }
   })
 })
 
@@ -100,8 +102,8 @@ function onMove(e: MouseEvent, pr: string) {
       </div>
     </div>
     <div class="sp">
-      <span class="spl">Bine tree vs the faster of NCCL tree / ring, p = 128</span>
-      <span v-for="c in chips" :key="c.k" class="chip">{{ c.k }} <b :class="{ lose: !c.win }">{{ c.t }}</b></span>
+      <span class="spl">Bine tree vs the faster of NCCL tree / ring, best p</span>
+      <span v-for="c in chips" :key="c.k" class="chip">{{ c.k }} <b :class="{ lose: !c.win }">{{ c.t }}</b> <i>p = {{ c.p }}</i></span>
     </div>
   </div>
 </template>
@@ -139,6 +141,7 @@ svg { overflow: visible; }
 .spl { opacity: .65; }
 .chip { border: 1px solid var(--ar-line); border-radius: 6px; padding: .05rem .5rem; }
 .chip b { margin-left: .25rem; }
+.chip i { font-style: normal; opacity: .6; margin-left: .3rem; }
 .lose { color: var(--ar-bad); }
 </style>
 

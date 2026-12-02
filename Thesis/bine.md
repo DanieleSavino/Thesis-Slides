@@ -165,10 +165,10 @@ clicks: 2
 <!--
 NCCL protocols, one line: SIMPLE moves raw data then a flag (full bandwidth, higher latency); LL attaches a flag to every 8 bytes (low latency, half the bandwidth). NCCL picks per size. "SIMPLE + LL" = each algorithm at its best protocol.
 Log-log, latency vs ranks. p=4 is a single node (NVLink only).
-Solid SIMPLE, dashed LL. Two gains at p=128: SIMPLE only, and each algorithm with its best protocol.
-16 kB, latency-bound: ring (p+k−2)α vs Bine log₂p α → 6.7× / 5.7× with SIMPLE; LL helps both, still 4.9× / 4.9×.
-[click] 1 MB: 4.9× / 3.5× with SIMPLE, but the ring keeps LL up to 4 MB while Bine collapses with LL after 16 kB (store-and-forward, no fused recv+send) → +40% / +10%.
-[click] 64 MB: bandwidth-bound, log₂p nβ vs ≈ nβ, SIMPLE best for both: on par in broadcast, ring +80% in reduce.
+Solid SIMPLE, dashed LL. Two gains, each at the scale where Bine does best (p = 4 is a single node, so it does not count): SIMPLE only, and each algorithm with its best protocol.
+16 kB, latency-bound: ring (p+k−2)α vs Bine log₂p α → 6.7× / 5.7× with SIMPLE; LL helps both, still 4.9× / 4.9× — all four at 128 ranks, the gain grows with p here.
+[click] 1 MB: 4.9× / 3.5× with SIMPLE at 128, but the ring keeps LL up to 4 MB while Bine collapses with LL after 16 kB (store-and-forward, no fused recv+send) → with the best protocol only +35% in broadcast at 128, and +36% in reduce only at 16 ranks.
+[click] 64 MB: bandwidth-bound, log₂p nβ vs ≈ nβ, SIMPLE best for both: Bine +3% in broadcast, ring +86% in reduce.
 LL128: NCCL doesn't enable it beyond one node on MeluXina, so no comparison across scales.
 -->
 
@@ -259,9 +259,9 @@ clicks: 2
 <div class="cite">Leonardo, 4× A100 per node, best Bine strategy per point, median of 40 runs · SIMPLE + LL = each at its best protocol · size = block per rank</div>
 
 <!--
-Bine with its best strategy at each point vs the ring.
+Bine with its best strategy at each point vs the ring; the chips report the scale where Bine does best, p = 4 excluded (single node).
 1 kB: (p−1)α vs log₂p α — ring doubles with p, Bine adds a constant: 2.9× / 3.1× with SIMPLE at 64 ranks; with LL for both still +17% / +90%.
-[click] 16 kB: SIMPLE 2.1× for Bine, but the ring with LL wins by +60–70%.
+[click] 16 kB: SIMPLE 2.1× for Bine at 64 ranks, but the ring with LL wins by +57–68%.
 [click] 1 MB and up: ring +30–80% at every p, the gap doesn't depend on p.
 Same bandwidth term nβ: the difference is how data is moved — strided calls that burn whole FIFO steps (slice mode), plus a barrier per step; the ring streams full chunks through the fused recvCopySend.
 LL hurts Bine more again: smaller chunk → more calls, each a full step.
@@ -320,11 +320,11 @@ clicks: 3
 <div class="cite">MeluXina, 1 A100 per node (native PAT runs only here), SIMPLE, best Bine strategy per point, median of 40 runs · hover for values</div>
 
 <!--
-Every transfer crosses the network; same PAT machinery for both, different schedule.
-1 kB: native PAT +14–47% faster than Bine-PAT up to 16 kB: Bine-PAT lacks the parallel factor and the receive-and-forward from the slot → the gap is execution, not schedule. Both well ahead of the ring with SIMPLE (18 µs per added rank): at 16 ranks Bine-PAT +55%.
-[click] 16 kB: Bine-PAT +74% vs ring at 16 ranks.
-[click] 1 MB: all three within 8 %, bandwidth-bound (nβ for all).
-[click] 64 MB: Bine-PAT 8% ahead of native PAT on 16 ranks — shorter Bine distances matter when every transfer crosses the network.
+Every transfer crosses the network; same PAT machinery for both, different schedule. The last point is 32 nodes, one A100 each.
+1 kB: native PAT +10–51% faster than Bine-PAT up to 16 kB: Bine-PAT lacks the parallel factor and the receive-and-forward from the slot → the gap is execution, not schedule. Both well ahead of the ring with SIMPLE (18 µs per added rank): at 32 ranks Bine-PAT +79%.
+[click] 16 kB: Bine-PAT +92% vs ring at 32 ranks, with native PAT still 10% ahead of it.
+[click] 1 MB: bandwidth-bound (nβ for all), the three within 13%; Bine-PAT is best at 16 ranks — +4% vs the ring, +9% vs native PAT — while at 32 the ring takes back 6%.
+[click] 64 MB: Bine-PAT 8% ahead of native PAT at 16 and at 32 ranks, and ahead of the ring by 4% on 4 nodes, 2% at 16, 0.2% at 32 — the shorter Bine distances matter when every transfer crosses the network.
 (With 4 GPUs per node, in the thesis: Bine-PAT is not faster than the butterfly kernels.)
 -->
 
@@ -413,12 +413,12 @@ clicks: 4
 <div class="cite">MeluXina, 4× A100 per node, median of 40 runs · right: each algorithm with its faster protocol (○ = LL) · hover for values</div>
 
 <!--
-Clicks step through 1 kB, 16 kB, 1 MB, 4 MB, 64 MB; chips at p=128 = Bine tree vs best NCCL (tree or ring), SIMPLE / best protocol, gains below 2× as +x%.
-1 kB: SIMPLE +10% vs NCCL tree, 8.4× vs ring; with LL the NCCL tree wins (+30%).
-[click] 16 kB: on par with the NCCL tree with SIMPLE; with LL NCCL tree +90%.
+Clicks step through 1 kB, 16 kB, 1 MB, 4 MB, 64 MB; chips = Bine tree vs best NCCL (tree or ring) at the scale where the Bine tree does best, p = 4 excluded (single node), SIMPLE / best protocol, gains below 2× as +x%.
+1 kB: SIMPLE +16% vs NCCL tree at 32 ranks (+13% at 128), 8.4× vs ring; with LL the NCCL tree wins (+27% at 128).
+[click] 16 kB: +8% vs the NCCL tree with SIMPLE at 32 ranks (+3% at 128); with LL the NCCL tree wins, from +33% at 8 ranks to +89% at 128.
 [click] 1 MB: fastest algorithm overall from 16 ranks on, up to +39% vs best NCCL with SIMPLE (16 ranks); +20% at 128, +10% even with LL allowed.
-[click] 4 MB: Bine tree +20% at 128 with either protocol, fastest from 32 ranks on; the ring still ahead on 4–16 ranks by 14–22 %.
-[click] 64 MB: bandwidth-bound, the root sends each chunk log₂p times (log₂p nβ vs 2nβ, 3.5× at p = 128) → ring and double binary tree 2.3× faster. Next step: two complementary Bine trees, like NCCL's double binary tree.
+[click] 4 MB: Bine tree +26% at 64 ranks with either protocol (+17% at 128), fastest from 32 ranks on; the ring still ahead on 4–16 ranks by 16–28 %.
+[click] 64 MB: bandwidth-bound, the root sends each chunk log₂p times (log₂p nβ vs 2nβ, 3.5× at p = 128) → ring and double binary tree 2.3× faster at 128; the chip picks the kindest scale, 8 ranks, and even there the NCCL tree is +43%. Next step: two complementary Bine trees, like NCCL's double binary tree.
 Overall with SIMPLE: Bine tree fastest in 26 of 36 points. Butterfly: from +20% up to 6.1× slower than best NCCL — windows that change size every step, on channel slices fixed before the kernel.
 -->
 
@@ -436,7 +436,7 @@ clicks: 4
 Four components, one consistent picture of where the Bine structure pays for itself inside NCCL.
 [click] Broadcast/reduce: at 128 ranks the tree beats the ring from 1 kB to 4 MB even when the ring may use LL, up to 4.9× (reduce, 16 kB; 6.7× SIMPLE-only); the ring wins back only at 64 MB, bandwidth-bound. Fewer ranks → the win narrows to the middle sizes; on one node the ring always wins.
 [click] Allgather/reduce-scatter: up to +90% vs the ring at its best protocol (reduce-scatter, 1 kB, 64 ranks; 3.1× SIMPLE-only). The butterfly only pays off in pos mode, below nc·S. There Bine grows with p by a constant instead of doubling like the ring. In slice mode every strategy degrades to block-by-block.
-[click] PAT: removes the dependence on the layout, block-by-block becomes the best strategy. Not faster with 4 GPUs per node; with 1 GPU per node up to +51% vs the ring at its best protocol (16 kB, 16 ranks; +55–74% SIMPLE-only), and 5–8 % faster than native PAT for blocks ≥ 1 MB at 16 ranks (shorter Bine distances). Native PAT still faster for small blocks (parallel factor, fused forward).
+[click] PAT: removes the dependence on the layout, block-by-block becomes the best strategy. Not faster with 4 GPUs per node; with 1 GPU per node up to +51% vs the ring at its best protocol (16 kB, 16 ranks; SIMPLE-only +55–92% from 16 to 32 ranks), and 5–10 % faster than native PAT for blocks ≥ 1 MB at 16 and 32 ranks (shorter Bine distances). Native PAT still faster for small blocks (parallel factor, fused forward).
 [click] Allreduce, the main contribution: not one of the paper's allreduces (both butterfly-based), but reduce + broadcast on the Bine tree, rooted per channel. Fastest at 1 MB on every scale, at 4 MB from 32 ranks; the butterfly allreduce is +30% to 3.4× slower at 1 MB. Matches or beats the NCCL tree up to 1 MB.
 -->
 

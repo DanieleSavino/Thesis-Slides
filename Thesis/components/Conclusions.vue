@@ -21,7 +21,7 @@ const CARDS = [
   {
     coll: 'Allgather on PAT', how: 'Bine schedule, PAT machinery',
     hero: 'up to +51%', heroSub: 'vs ring, best protocol, 16 kB, 1 GPU/node',
-    win: 'layout no longer matters; 5–8 % faster than native PAT ≥ 1 MB',
+    win: 'layout no longer matters; 5–10 % faster than native PAT ≥ 1 MB',
     lose: 'native PAT faster on small blocks; not faster with 4 GPUs/node',
   },
   {

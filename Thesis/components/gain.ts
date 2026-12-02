@@ -1,2 +1,16 @@
-/** Speedup label: below 2× as "+x%" (1.24 → "+24%"), from 2× on as "x.y×". */
-export const gain = (r: number) => (r >= 2 ? `${r.toFixed(1)}×` : `+${Math.round((r - 1) * 100)}%`)
+/** Speedup label: below 2× as "+x%" (1.24 → "+24%"), from 2× on as "x.y×"; one decimal under 1 % so a small gain still shows a number. */
+export const gain = (r: number) => {
+  if (r >= 2) return `${r.toFixed(1)}×`
+  const p = (r - 1) * 100
+  return `+${Math.abs(p) < 0.95 ? p.toFixed(1) : Math.round(p)}%`
+}
+
+/**
+ * Index of the scale where Bine does best, given the per-p speedups — the chips report that p, not the largest one.
+ * skip4 drops p = 4: with 4 GPUs per node it is a single node (NVLink only), not a network run.
+ */
+export const bestAt = (sp: number[], skip4 = true) => {
+  let b = skip4 && sp.length > 1 ? 1 : 0
+  for (let i = b + 1; i < sp.length; i++) if (sp[i] > sp[b]) b = i
+  return b
+}

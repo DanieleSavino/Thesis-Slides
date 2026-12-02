@@ -5,7 +5,7 @@
  * step = $clicks selects the size (br: 16 kB → 1 MB → 64 MB; ar: 1 kB → 16 kB → 1 MB); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
-import { gain } from './gain'
+import { bestAt, gain } from './gain'
 import BR from './bineBcastReduce.json'
 import AR from './bineAgRs.json'
 
@@ -42,15 +42,18 @@ const yTicks = computed(() => Array.from({ length: dom.value[1] - dom.value[0] +
 const fmt = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 const tick = (us: number) => (us >= 1000 ? `${us / 1000} ms` : `${us} µs`)
 
-const spTxt = (sp: number) => (Math.abs(sp - 1) < 0.05 ? 'on par' : sp >= 1 ? `Bine ${gain(sp)}` : `Ring ${gain(1 / sp)}`)
+const spTxt = (sp: number) => (sp === 1 ? 'equal' : sp > 1 ? `Bine ${gain(sp)}` : `Ring ${gain(1 / sp)}`)
 const panels = computed(() => CFG.colls.map(([c, name]) => {
   const line = (v: number[]) => v.map((u, k) => `${xs(PS[k])},${ys(u)}`).join(' ')
   const ser = KEYS.map(([a, pr]) => { const v = series(c, a, pr); return { k: a + pr, a: a.toLowerCase(), ll: pr === 'LL', v, pts: line(v) } })
-  const g = (a: 'BINE' | 'RING', pr: Pr) => series(c, a, pr)[NP]
-  const s1 = g('RING', 'SIMPLE') / g('BINE', 'SIMPLE')
-  const s2 = Math.min(g('RING', 'SIMPLE'), g('RING', 'LL')) / Math.min(g('BINE', 'SIMPLE'), g('BINE', 'LL'))
+  // chips at the scale where Bine does best (p = 4 is a single node here, so it does not count)
+  const best = (a: 'BINE' | 'RING') => series(c, a, 'SIMPLE').map((u, k) => Math.min(u, series(c, a, 'LL')[k]))
+  const sp = (ring: number[], bine: number[]) => ring.map((u, k) => u / bine[k])
+  const s1 = sp(series(c, 'RING', 'SIMPLE'), series(c, 'BINE', 'SIMPLE')), i1 = bestAt(s1)
+  const s2 = sp(best('RING'), best('BINE')), i2 = bestAt(s2)
   return { c, name, ser,
-    s1: spTxt(s1), w1: s1 >= 0.95, s2: spTxt(s2), w2: s2 >= 0.95 }
+    s1: spTxt(s1[i1]), w1: s1[i1] >= 1, p1: PS[i1],
+    s2: spTxt(s2[i2]), w2: s2[i2] >= 1, p2: PS[i2] }
 }))
 
 const hover = ref<{ c: Coll; k: number } | null>(null)
@@ -100,9 +103,8 @@ function onMove(e: MouseEvent, c: Coll) {
           </g>
         </svg>
         <div class="sp">
-          <span class="spl">p = {{ PS[NP] }}</span>
-          <span class="chip">SIMPLE <b :class="{ lose: !P.w1 }">{{ P.s1 }}</b></span>
-          <span class="chip">SIMPLE + LL <b :class="{ lose: !P.w2 }">{{ P.s2 }}</b></span>
+          <span class="chip">SIMPLE <b :class="{ lose: !P.w1 }">{{ P.s1 }}</b> <i>p = {{ P.p1 }}</i></span>
+          <span class="chip">SIMPLE + LL <b :class="{ lose: !P.w2 }">{{ P.s2 }}</b> <i>p = {{ P.p2 }}</i></span>
         </div>
       </div>
     </div>
@@ -146,6 +148,7 @@ svg { overflow: visible; }
 .spl { opacity: .65; }
 .chip { border: 1px solid var(--br-line); border-radius: 6px; padding: .05rem .5rem; }
 .chip b { margin-left: .25rem; }
+.chip i { font-style: normal; opacity: .6; margin-left: .3rem; }
 </style>
 
 <style>

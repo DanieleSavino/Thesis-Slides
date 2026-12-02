@@ -3,11 +3,11 @@
  * Bine allgather on the PAT machinery (thesis §6.8), SIMPLE, median latency, best strategy per point.
  *  left : Leonardo, 4 GPUs per node, p 4–64: Bine-PAT vs Bine butterfly vs NCCL ring
  * only = 'four' | 'one' shows a single panel.
- *  right: MeluXina, 1 GPU per node, p 4–16: Bine-PAT vs native PAT vs NCCL ring (native PAT needs 1 rank per node)
+ *  right: MeluXina, 1 GPU per node, p 4–32: Bine-PAT vs native PAT vs NCCL ring (native PAT needs 1 rank per node)
  * step = $clicks selects the block size (1 kB → 16 kB → 1 MB, plus 64 MB with only = 'one'); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
-import { gain } from './gain'
+import { bestAt, gain } from './gain'
 import D from './binePat.json'
 
 const props = withDefaults(defineProps<{ step?: number; only?: 'four' | 'one' }>(), { step: 0 })
@@ -56,10 +56,13 @@ const panels = computed(() => PANELS.filter((P) => !props.only || P.key === prop
   // de-collide end labels
   const order = [...ser].sort((a, b) => a.ly - b.ly)
   for (let i = 1; i < order.length; i++) if (order[i].ly - order[i - 1].ly < 14) order[i].ly = order[i - 1].ly + 14
-  const bp = g.BP[size.value][n]
+  const bp = g.BP[size.value] as number[]
+  // chips at the scale where Bine-PAT does best; on the 4-GPU panel p = 4 is a single node, on the 1-GPU one it already spans 4 nodes
   const chips = P.vs.map((k) => {
-    const r = g[k][size.value][n] / bp
-    return { vs: SHORT[k], txt: Math.abs(r - 1) < 0.05 ? 'on par' : r >= 1 ? `Bine-PAT ${gain(r)}` : `${SHORT[k]} ${gain(1 / r)}`, win: r >= 0.95 }
+    const v = g[k][size.value] as number[]
+    const i = bestAt(v.map((u, j) => u / bp[j]), P.key === 'four')
+    const r = v[i] / bp[i]
+    return { vs: SHORT[k], p: ps[i], txt: r === 1 ? 'equal' : r > 1 ? `Bine-PAT ${gain(r)}` : `${SHORT[k]} ${gain(1 / r)}`, win: r >= 1 }
   })
   return { ...P, ps, n, xs, ys, ser, chips, ticks }
 }))
@@ -107,8 +110,8 @@ function onMove(e: MouseEvent, key: string, n: number) {
           </g>
         </svg>
         <div class="sp">
-          <span class="spl">p = {{ P.ps[P.n] }}</span>
-          <span v-for="c in P.chips" :key="c.vs" class="chip">vs {{ c.vs }} <b :class="{ lose: !c.win }">{{ c.txt }}</b></span>
+          <span class="spl">best p</span>
+          <span v-for="c in P.chips" :key="c.vs" class="chip">vs {{ c.vs }} <b :class="{ lose: !c.win }">{{ c.txt }}</b> <i>p = {{ c.p }}</i></span>
         </div>
       </div>
     </div>
@@ -145,6 +148,7 @@ svg { overflow: visible; }
 .spl { opacity: .65; }
 .chip { border: 1px solid var(--pr-line); border-radius: 6px; padding: .05rem .5rem; }
 .chip b { margin-left: .25rem; }
+.chip i { font-style: normal; opacity: .6; margin-left: .3rem; }
 .lose { color: var(--pr-bad); }
 </style>
 
