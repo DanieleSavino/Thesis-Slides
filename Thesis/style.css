@@ -40,6 +40,11 @@ html.dark .slidev-layout h1 { color: #ffffff; }
 .hlc-cover .c-place { position: absolute; left: 44.1px; top: 330.2px; font-size: 22.5px; color: #bcd8e8; line-height: 27.3px; }
 .hlc-cover .c-author { position: absolute; left: 44.1px; top: 457.7px; font-size: 16.3px; color: #fff; line-height: 19.8px; }
 .hlc-cover .c-contrib { position: absolute; left: 44.1px; top: 477.5px; font-size: 12.25px; color: #bcd8e8; line-height: 14.9px; }
+/* closing slide: cover style, two QR codes (navy background baked in, #1d4763) left of the stripes */
+.hlc-end .c-qrs { position: absolute; left: 34px; top: 245px; display: flex; gap: 18px; }
+.hlc-end .c-qrs figure { margin: 0; text-align: center; }
+.hlc-end .c-qrs img { width: 150px; height: 150px; display: block; }
+.hlc-end .c-qrs figcaption { font-size: 14px; font-weight: 700; color: #bcd8e8; margin-top: 2px; }
 .stack { border-radius: 8px; padding: .55rem 1rem; text-align: center; font-weight: 600; }
 .stack.app { background: var(--c-card); }
 .stack.nccl { background: var(--c-dark); color: var(--c-dark-fg); }

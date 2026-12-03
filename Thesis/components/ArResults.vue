@@ -3,7 +3,7 @@
  * Allreduce results (thesis §7.4): MeluXina, 4× A100 per node, p 4–128, median of 40 runs.
  * Panels: SIMPLE, and each algorithm at its best protocol (min of SIMPLE and LL per point, hollow marker = LL); series: Bine tree, NCCL tree, NCCL ring, Bine butterfly (send).
  * Chips at the scale where the Bine tree does best (p = 4 excluded, single node): Bine tree vs the best NCCL algorithm with SIMPLE, and with each at its best protocol.
- * step = $clicks selects the size (1 kB → 16 kB → 1 MB → 4 MB → 64 MB; 256 kB only via its button); the buttons override it.
+ * step = $clicks selects the size (1 kB → 1 MB → 4 MB → 64 MB; 16 kB and 256 kB only via their buttons); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
 import { bestAt, gain } from './gain'
@@ -11,7 +11,7 @@ import D from './bineAllreduce.json'
 
 const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
-const BY_STEP = ['1kB', '16kB', '1MB', '4MB', '64MB']
+const BY_STEP = ['1kB', '1MB', '4MB', '64MB']
 const size = ref(BY_STEP[0])
 watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
 const lbl = (s: string) => s.replace('kB', ' kB').replace('MB', ' MB')
@@ -48,15 +48,15 @@ const panels = computed(() => ['SIMPLE', 'BEST'].map((pr) => {
 
 // speedup of the Bine tree over the faster of NCCL tree and ring, naming which one it is, at the scale where the Bine tree does best
 const chips = computed(() => {
-  return [['SIMPLE', 'SIMPLE'], ['BEST', 'best protocol']].map(([pr, k]) => {
+  return Object.fromEntries((['SIMPLE', 'BEST'] as const).map((pr) => {
     const bt = g(pr, 'BINE-TREE'), tr = g(pr, 'TREE'), rg = g(pr, 'RING')
     const nccl = tr.map((u, i) => Math.min(u, rg[i]))
     const i = bestAt(nccl.map((u, j) => u / bt[j]))
     const r = nccl[i] / bt[i]
     const name = NAMES[tr[i] <= rg[i] ? 'TREE' : 'RING']
     const t = r === 1 ? `equal to ${name}` : r > 1 ? `Bine tree ${gain(r)} vs ${name}` : `${name} ${gain(1 / r)}`
-    return { k, t, win: r >= 1, p: PS[i] }
-  })
+    return [pr, { t, win: r >= 1, p: PS[i] }]
+  }))
 })
 
 const hover = ref<{ pr: string; k: number } | null>(null)
@@ -81,15 +81,15 @@ function onMove(e: MouseEvent, pr: string) {
       <div v-for="P in panels" :key="P.pr" class="panel">
         <div class="name">{{ P.title }}</div>
         <svg :viewBox="`0 0 ${W} ${H}`" :width="W" :height="H" @mousemove="onMove($event, P.pr)" @mouseleave="hover = null">
-          <g v-for="t in ticks" :key="t">
-            <line :x1="ML" :x2="ML + PW" :y1="ys(t)" :y2="ys(t)" class="grid" />
-            <text :x="ML - 6" :y="ys(t) + 4" class="ax end">{{ tk(t) }}</text>
+          <g v-for="t in ticks" :key="t" class="gt" :style="{ transform: `translateY(${ys(t)}px)` }">
+            <line :x1="ML" :x2="ML + PW" y1="0" y2="0" class="grid" />
+            <text :x="ML - 6" y="4" class="ax end">{{ tk(t) }}</text>
           </g>
           <text v-for="p in PS" :key="p" :x="xs(p)" :y="MT + PH + 16" class="ax mid">{{ p }}</text>
           <text :x="ML + PW / 2" :y="H - 2" class="ax mid">ranks (4 GPUs per node)</text>
           <line v-if="hover && hover.pr === P.pr" :x1="xs(PS[hover.k])" :x2="xs(PS[hover.k])" :y1="MT" :y2="MT + PH" class="cross" />
           <g v-for="S in P.ser" :key="S.a">
-            <polyline :points="S.pts" class="ln" :class="[CLS[S.a], { hero: S.a === 'BINE-TREE' }]" />
+            <path :d="`M ${S.pts}`" :style="{ d: `path('M ${S.pts}')` }" class="ln" :class="[CLS[S.a], { hero: S.a === 'BINE-TREE' }]" />
             <circle v-for="(u, i) in S.v" :key="i" :cx="xs(PS[i])" :cy="ys(u)" :r="S.a === 'BINE-TREE' ? 4 : 3.2" class="dot" :class="[CLS[S.a], { hol: isLL(P.pr, S.a, i) }]" />
             <text :x="ML + PW + 8" :y="S.ly + 4" class="dl">{{ NAMES[S.a] }}</text>
           </g>
@@ -99,11 +99,9 @@ function onMove(e: MouseEvent, pr: string) {
             <text v-for="(S, j) in [...P.ser].reverse()" :key="S.a" x="8" :y="30 + j * 14" class="tt">{{ NAMES[S.a] }}: {{ fmt(S.v[hover.k]) }}{{ P.pr === 'BEST' ? (isLL(P.pr, S.a, hover.k) ? ' (LL)' : ' (S)') : '' }}</text>
           </g>
         </svg>
+        <!-- one chip per panel, centred under it: Bine tree vs the faster NCCL algorithm at its best p -->
+        <span class="chip"><span class="spl">vs faster NCCL</span> <b :class="{ lose: !chips[P.pr].win }">{{ chips[P.pr].t }}</b> <i>p = {{ chips[P.pr].p }}</i></span>
       </div>
-    </div>
-    <div class="sp">
-      <span class="spl">Bine tree vs the faster of NCCL tree / ring, best p</span>
-      <span v-for="c in chips" :key="c.k" class="chip">{{ c.k }} <b :class="{ lose: !c.win }">{{ c.t }}</b> <i>p = {{ c.p }}</i></span>
     </div>
   </div>
 </template>
@@ -125,21 +123,21 @@ svg { overflow: visible; }
 .ax { font-size: 11px; fill: currentColor; opacity: .6; }
 .ax.end { text-anchor: end; } .ax.mid { text-anchor: middle; }
 .cross { stroke: currentColor; stroke-opacity: .35; stroke-dasharray: 3 3; }
-.ln { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.ln { fill: none; stroke-width: 1.8; stroke-linejoin: round; transition: d .5s; } /* CSS d: the line morphs between sizes */
 .ln.hero { stroke-width: 2.8; }
-.dot { stroke: var(--ar-bg); stroke-width: 1.5; }
+.dot { stroke: var(--ar-bg); stroke-width: 1.5; transition: cy .5s; }
+.gt { transition: transform .5s; } /* grid rows slide when the y domain changes */
 .dot.hol { fill: var(--ar-bg) !important; stroke-width: 1.8; }
 .dot.hol.bt { stroke: var(--ar-bt); } .dot.hol.nt { stroke: var(--ar-nt); } .dot.hol.nr { stroke: var(--ar-nr); } .dot.hol.bf { stroke: var(--ar-bf); }
-.dl { font-size: 11.5px; font-weight: 600; fill: currentColor; }
+.dl { font-size: 11.5px; font-weight: 600; fill: currentColor; transition: y .5s; }
 .tip { fill: var(--ar-bg); stroke: var(--ar-line); }
 .tt { font-size: 11px; fill: currentColor; } .tt.b { font-weight: 700; }
 .ln.bt { stroke: var(--ar-bt); } .dot.bt, .sw.bt { fill: var(--ar-bt); background: var(--ar-bt); }
 .ln.nt { stroke: var(--ar-nt); } .dot.nt, .sw.nt { fill: var(--ar-nt); background: var(--ar-nt); }
 .ln.nr { stroke: var(--ar-nr); } .dot.nr, .sw.nr { fill: var(--ar-nr); background: var(--ar-nr); }
 .ln.bf { stroke: var(--ar-bf); } .dot.bf, .sw.bf { fill: var(--ar-bf); background: var(--ar-bf); }
-.sp { font-size: .85rem; margin-top: .3rem; display: flex; gap: .5rem; align-items: center; }
 .spl { opacity: .65; }
-.chip { border: 1px solid var(--ar-line); border-radius: 6px; padding: .05rem .5rem; }
+.chip { font-size: .85rem; margin-top: .3rem; white-space: nowrap; border: 1px solid var(--ar-line); border-radius: 6px; padding: .05rem .5rem; }
 .chip b { margin-left: .25rem; }
 .chip i { font-style: normal; opacity: .6; margin-left: .3rem; }
 .lose { color: var(--ar-bad); }

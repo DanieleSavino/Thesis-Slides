@@ -119,4 +119,4 @@ All numbers match the tables in the thesis. Each value is the median of 40 runs.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The HLC Lab and Sapienza logos belong to their owners.
+MIT, see [LICENSE](LICENSE). The URW Gothic fonts are under GNU AGPL v3 with the URW++ PS/PDF font exception, see [Thesis/public/fonts/README.md](Thesis/public/fonts/README.md). The HLC Lab and Sapienza logos belong to their owners.

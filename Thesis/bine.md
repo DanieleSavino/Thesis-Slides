@@ -123,26 +123,6 @@ zoom: 0.92
 -->
 
 ---
-clicks: 3
----
-
-<div class="kicker">Implementation · Broadcast & Reduce</div>
-
-# Bine tree in NCCL: one table, every root
-
-<div class="text-sm opacity-70 -mt-2">Schedule built once for root 0 · any root t: peer = T[(r − t) mod p] + t · every edge carries the whole buffer</div>
-
-<BineTreeRun :step="$clicks" class="mt-3" />
-
-<!--
-New algorithm NCCL_ALGO_BINE: root-0 send/recv tables (p × log p) stored in the channel, rotated for any root in O(1). One block per channel walks the steps; at each step a rank only sends or only receives (fan ⟨0,1⟩ / ⟨1,0⟩).
-[click] Broadcast: log₂p steps, each edge carries the whole buffer; the root sends n at every step. Reduce = same edges reversed, combining on the way up.
-[click] Cost: log₂p (α + nβ), for the reduce too. Against the ring: log₂p α instead of (p + k − 2)α, but log₂p nβ instead of ≈ nβ.
-[click] Two regimes (model, ring with optimal k): small n the tree wins by (p−1)/log₂p (18× at 128 ranks), large n the ring wins by log₂p. The crossover moves to larger sizes as p grows.
-Bine and binomial have the same cost in this model: Bine only changes how much traffic crosses the slow links.
--->
-
----
 clicks: 2
 ---
 
@@ -259,33 +239,13 @@ clicks: 2
 <div class="cite">Leonardo, 4× A100 per node, best Bine strategy per point, median of 40 runs · SIMPLE + LL = each at its best protocol · size = block per rank</div>
 
 <!--
-Bine with its best strategy at each point vs the ring; the chips report the scale where Bine does best, p = 4 excluded (single node).
-1 kB: (p−1)α vs log₂p α — ring doubles with p, Bine adds a constant: 2.9× / 3.1× with SIMPLE at 64 ranks; with LL for both still +17% / +90%.
-[click] 16 kB: SIMPLE 2.1× for Bine at 64 ranks, but the ring with LL wins by +57–68%.
+Bine with its best strategy at each point vs the ring; the chips report the scale where Bine does best, p = 4 excluded (single node). 16 B–512 B: separate run, up to 32 ranks; latency is flat over the whole range (pure α). Buttons: 4 MB / 64 MB dropped (bandwidth regime, same story as 1 MB).
+16 B: (p−1)α vs log₂p α — ring doubles with p, Bine adds a constant: +80% / +95% with SIMPLE at 32 ranks; with LL for both +10% / +4%.
+Up to 512 B the picture is flat (pure α); with LL Bine's lead shrinks to +2% / +3% at 512 B (best +7% / +16% at 128 B).
+[click] 1 kB: crossover — at 32 ranks the ring with LL now wins (+11% / +2%); Bine needs 64 ranks to come out ahead: +17% / +90% (SIMPLE only 2.9× / 3.1×). From 16 kB the ring with LL wins at every scale (+57–68% at 64).
 [click] 1 MB and up: ring +30–80% at every p, the gap doesn't depend on p.
 Same bandwidth term nβ: the difference is how data is moved — strided calls that burn whole FIFO steps (slice mode), plus a barrier per step; the ring streams full chunks through the fused recvCopySend.
 LL hurts Bine more again: smaller chunk → more calls, each a full step.
--->
-
----
-clicks: 4
----
-
-<div class="kicker">Background · PAT</div>
-
-# PAT: a Bruck-style butterfly
-
-<PatHow :step="$clicks" class="mt-2" />
-
-<div class="cite">S. Jeaugey, “PAT: a new algorithm for all-gather and reduce-scatter operations at scale”, arXiv:2506.20252, 2025 · NCCL ≥ 2.23, 1 GPU per node only</div>
-
-<!--
-PAT = Parallel Aggregated Trees, NCCL's logarithmic allgather/reduce-scatter, next to the ring. It is Bruck's algorithm, a binomial butterfly, with the farthest dimension first: at each step a rank sends everything it holds to the rank 2^d before it. Data flows one way.
-[click] Step 0: distance 4, 1 block.
-[click] Step 1: distance 2, 2 blocks.
-[click] Step 2: distance 1, 4 blocks. log₂p steps, nβ: the butterfly cost. Reduce-scatter: the same steps reversed, the data halves at each step.
-[click] The problem: the data per step doubles or halves, but NCCL moves data through fixed-size slots. PAT works around it by packing many small pieces into one slot, and splitting a big step over several slots: next slide.
-In NCCL it exists only across nodes, so 1 GPU per node.
 -->
 
 ---
@@ -298,6 +258,8 @@ clicks: 3
 
 <PatPack :step="$clicks" class="mt-3" />
 
+<div class="cite">PAT: S. Jeaugey, “PAT: a new algorithm for all-gather and reduce-scatter operations at scale”, arXiv:2506.20252, 2025 · NCCL ≥ 2.23, 1 GPU per node only</div>
+
 <!--
 Same schedule, same strategies: only the execution changes.
 [click] Butterfly kernels: the window is scattered in the output buffer, so it goes out as one call per piece, and every call burns a whole FIFO step even if tiny.
@@ -308,7 +270,7 @@ Cost: each piece is still a send + recv operation, executed in order by a single
 -->
 
 ---
-clicks: 3
+clicks: 2
 ---
 
 <div class="kicker">Results · Allgather on PAT</div>
@@ -321,8 +283,7 @@ clicks: 3
 
 <!--
 Every transfer crosses the network; same PAT machinery for both, different schedule. The last point is 32 nodes, one A100 each.
-1 kB: native PAT +10–51% faster than Bine-PAT up to 16 kB: Bine-PAT lacks the parallel factor and the receive-and-forward from the slot → the gap is execution, not schedule. Both well ahead of the ring with SIMPLE (18 µs per added rank): at 32 ranks Bine-PAT +79%.
-[click] 16 kB: Bine-PAT +92% vs ring at 32 ranks, with native PAT still 10% ahead of it.
+16 kB: Bine-PAT +92% vs ring at 32 ranks, with native PAT still 10% ahead of it. Native PAT is +10–51% faster than Bine-PAT up to 16 kB (1 kB too, via its button): Bine-PAT lacks the parallel factor and the receive-and-forward from the slot → the gap is execution, not schedule. Both well ahead of the ring with SIMPLE (18 µs per added rank).
 [click] 1 MB: bandwidth-bound (nβ for all), the three within 13%; Bine-PAT is best at 16 ranks — +4% vs the ring, +9% vs native PAT — while at 32 the ring takes back 6%.
 [click] 64 MB: Bine-PAT 8% ahead of native PAT at 16 and at 32 ranks, and ahead of the ring by 4% on 4 nodes, 2% at 16, 0.2% at 32 — the shorter Bine distances matter when every transfer crosses the network.
 (With 4 GPUs per node, in the thesis: Bine-PAT is not faster than the butterfly kernels.)
@@ -391,7 +352,7 @@ Cost of the fused tree, with the vector split in k chunks: 2(k + log₂p) α —
 -->
 
 ---
-clicks: 4
+clicks: 3
 ---
 
 <div class="kicker">Results · Allreduce</div>
@@ -413,9 +374,9 @@ clicks: 4
 <div class="cite">MeluXina, 4× A100 per node, median of 40 runs · right: each algorithm with its faster protocol (○ = LL) · hover for values</div>
 
 <!--
-Clicks step through 1 kB, 16 kB, 1 MB, 4 MB, 64 MB; chips = Bine tree vs best NCCL (tree or ring) at the scale where the Bine tree does best, p = 4 excluded (single node), SIMPLE / best protocol, gains below 2× as +x%.
+Clicks step through 1 kB, 1 MB, 4 MB, 64 MB (16 kB via its button); chips = Bine tree vs best NCCL (tree or ring) at the scale where the Bine tree does best, p = 4 excluded (single node), SIMPLE / best protocol, gains below 2× as +x%.
 1 kB: SIMPLE +16% vs NCCL tree at 32 ranks (+13% at 128), 8.4× vs ring; with LL the NCCL tree wins (+27% at 128).
-[click] 16 kB: +8% vs the NCCL tree with SIMPLE at 32 ranks (+3% at 128); with LL the NCCL tree wins, from +33% at 8 ranks to +89% at 128.
+16 kB (button only): +8% vs the NCCL tree with SIMPLE at 32 ranks (+3% at 128); with LL the NCCL tree wins, from +33% at 8 ranks to +89% at 128.
 [click] 1 MB: fastest algorithm overall from 16 ranks on, up to +39% vs best NCCL with SIMPLE (16 ranks); +20% at 128, +10% even with LL allowed.
 [click] 4 MB: Bine tree +26% at 64 ranks with either protocol (+17% at 128), fastest from 32 ranks on; the ring still ahead on 4–16 ranks by 16–28 %.
 [click] 64 MB: bandwidth-bound, the root sends each chunk log₂p times (log₂p nβ vs 2nβ, 3.5× at p = 128) → ring and double binary tree 2.3× faster at 128; the chip picks the kindest scale, 8 ranks, and even there the NCCL tree is +43%. Next step: two complementary Bine trees, like NCCL's double binary tree.
@@ -455,3 +416,25 @@ clicks: 3
 [click] The pos/slice split exists because windows halve and double while NCCL's partition is fixed before the kernel. A run-time channel repartitioner would let full-chunk transfers apply at every size, at the cost of changes to NCCL's channel model.
 [click] All comparisons are against NCCL's ring and double binary tree: a plain binomial tree under the same kernels would isolate Bine's shorter distances from the gain of a pipelined tree.
 -->
+
+---
+layout: cover
+class: hlc-cover hlc-end text-left
+---
+
+<img :src="'./hlc-logo-full.png'" class="c-hlc" alt="HLC Lab">
+<img :src="'./sapienza-logo.png'" class="c-sap" alt="Sapienza Università di Roma">
+<img :src="'./hlc-stripes.png'" class="c-stripes" alt="">
+
+<div class="c-text">
+  <div class="c-kick">Thank you</div>
+  <h1>Questions?</h1>
+</div>
+
+<div class="c-qrs">
+  <figure><img :src="'./thesis_qr.png'" alt="QR code: thesis"><figcaption>Thesis</figcaption></figure>
+  <figure><img :src="'./slides_qr.png'" alt="QR code: slides"><figcaption>Slides</figcaption></figure>
+</div>
+
+<div class="c-author">Daniele Savino</div>
+<div class="c-contrib">Advisor: Prof. Daniele De Sensi</div>

@@ -2,7 +2,7 @@
 /**
  * Bine vs NCCL ring, broadcast and reduce, MeluXina (4×A100 per node), root 0, median latency.
  * SIMPLE solid, LL dashed. Data: ~/Documents/meluxina/plots_backup (same runs as thesis §4.4), in µs.
- * step = $clicks selects the size (br: 16 kB → 1 MB → 64 MB; ar: 1 kB → 16 kB → 1 MB); the buttons override it.
+ * step = $clicks selects the size (br: 16 kB → 1 MB → 64 MB; ar: 16 B → 1 kB → 1 MB); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
 import { bestAt, gain } from './gain'
@@ -11,15 +11,16 @@ import AR from './bineAgRs.json'
 
 const props = withDefaults(defineProps<{ step?: number; set?: 'br' | 'ar' }>(), { step: 0, set: 'br' })
 
-// br: broadcast/reduce on MeluXina (p 4–128); ar: allgather/reduce-scatter on Leonardo (p 4–64, best Bine strategy)
+// br: broadcast/reduce on MeluXina (p 4–128); ar: allgather/reduce-scatter on Leonardo (p 4–64, best Bine strategy;
+// 16 B–512 B only up to p = 32, their lines stop there; a null point (dropped noisy run) is skipped)
 const CFG = {
   br: { data: BR, colls: [['Bcast', 'Broadcast'], ['Reduce', 'Reduce']], ps: [4, 8, 16, 32, 64, 128], by: ['16kB', '1MB', '64MB'], lbl: 'message' },
-  ar: { data: AR, colls: [['Allgather', 'Allgather'], ['ReduceScatter', 'Reduce-scatter']], ps: [4, 8, 16, 32, 64], by: ['1kB', '16kB', '1MB'], lbl: 'block' },
+  ar: { data: AR, colls: [['Allgather', 'Allgather'], ['ReduceScatter', 'Reduce-scatter']], ps: [4, 8, 16, 32, 64], by: ['16B', '1kB', '1MB'], lbl: 'block', sizes: ['16B', '32B', '64B', '128B', '256B', '512B', '1kB', '16kB', '256kB', '1MB'] },
 }[props.set]
 const DATA = CFG.data
 const PS = CFG.ps
 const NP = PS.length - 1
-const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
+const SIZES: string[] = (CFG as any).sizes ?? Object.keys((DATA as any)[CFG.colls[0][0]].SIMPLE.RING)
 const BY_STEP = CFG.by
 const size = ref(BY_STEP[0])
 watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
@@ -30,21 +31,22 @@ const xs = (p: number) => ML + (Math.log2(p) - 2) / NP * PW
 
 type Coll = string
 type Pr = 'SIMPLE' | 'LL'
-const series = (c: Coll, a: 'BINE' | 'RING', pr: Pr = 'SIMPLE') => (DATA as any)[c][pr][a][size.value] as number[]
+// missing points (null) become NaN: skipped by the lines, dots, axis domain and chips
+const series = (c: Coll, a: 'BINE' | 'RING', pr: Pr = 'SIMPLE') => ((DATA as any)[c][pr][a][size.value] as (number | null)[]).map((u) => u ?? NaN)
 const KEYS = [['RING', 'LL'], ['BINE', 'LL'], ['RING', 'SIMPLE'], ['BINE', 'SIMPLE']] as const
 
 const dom = computed(() => {
-  const v = CFG.colls.map((x) => x[0]).flatMap((c) => KEYS.flatMap(([a, pr]) => series(c, a, pr)))
+  const v = CFG.colls.map((x) => x[0]).flatMap((c) => KEYS.flatMap(([a, pr]) => series(c, a, pr))).filter((u) => !isNaN(u))
   return [Math.floor(Math.log10(Math.min(...v))), Math.ceil(Math.log10(Math.max(...v)))]
 })
 const ys = (us: number) => MT + PH - (Math.log10(us) - dom.value[0]) / (dom.value[1] - dom.value[0]) * PH
 const yTicks = computed(() => Array.from({ length: dom.value[1] - dom.value[0] + 1 }, (_, k) => 10 ** (dom.value[0] + k)))
-const fmt = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
+const fmt = (us?: number) => (us === undefined || isNaN(us) ? '—' : us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 const tick = (us: number) => (us >= 1000 ? `${us / 1000} ms` : `${us} µs`)
 
 const spTxt = (sp: number) => (sp === 1 ? 'equal' : sp > 1 ? `Bine ${gain(sp)}` : `Ring ${gain(1 / sp)}`)
 const panels = computed(() => CFG.colls.map(([c, name]) => {
-  const line = (v: number[]) => v.map((u, k) => `${xs(PS[k])},${ys(u)}`).join(' ')
+  const line = (v: number[]) => v.flatMap((u, k) => (isNaN(u) ? [] : [`${xs(PS[k])},${ys(u)}`])).join(' ')
   const ser = KEYS.map(([a, pr]) => { const v = series(c, a, pr); return { k: a + pr, a: a.toLowerCase(), ll: pr === 'LL', v, pts: line(v) } })
   // chips at the scale where Bine does best (p = 4 is a single node here, so it does not count)
   const best = (a: 'BINE' | 'RING') => series(c, a, 'SIMPLE').map((u, k) => Math.min(u, series(c, a, 'LL')[k]))
@@ -70,7 +72,7 @@ function onMove(e: MouseEvent, c: Coll) {
   <div class="br">
     <div class="ctl">
       <span class="clbl">{{ CFG.lbl }}</span>
-      <button v-for="s in SIZES" :key="s" :class="{ on: size === s }" @click="size = s">{{ s.replace('kB', ' kB').replace('MB', ' MB') }}</button>
+      <button v-for="s in SIZES" :key="s" :class="{ on: size === s }" @click="size = s">{{ s.replace(/(\d)([kM]?B)$/, '$1 $2') }}</button>
       <span class="legend"><span class="sw swb" />Bine <span class="sw swr" />NCCL ring
         <span class="sw neutral" />SIMPLE <span class="sw neutral dash" />LL</span>
     </div>
@@ -79,9 +81,9 @@ function onMove(e: MouseEvent, c: Coll) {
         <div class="name">{{ P.name }}</div>
         <svg :viewBox="`0 0 ${W} ${H}`" :width="W" :height="H" @mousemove="onMove($event, P.c)" @mouseleave="hover = null">
           <!-- grid + axes -->
-          <g v-for="t in yTicks" :key="t">
-            <line :x1="ML" :x2="ML + PW" :y1="ys(t)" :y2="ys(t)" class="grid" />
-            <text :x="ML - 6" :y="ys(t) + 4" class="ax end">{{ tick(t) }}</text>
+          <g v-for="t in yTicks" :key="t" class="gt" :style="{ transform: `translateY(${ys(t)}px)` }">
+            <line :x1="ML" :x2="ML + PW" y1="0" y2="0" class="grid" />
+            <text :x="ML - 6" y="4" class="ax end">{{ tick(t) }}</text>
           </g>
           <g v-for="p in PS" :key="p">
             <text :x="xs(p)" :y="MT + PH + 16" class="ax mid">{{ p }}</text>
@@ -91,8 +93,8 @@ function onMove(e: MouseEvent, c: Coll) {
           <line v-if="hover && hover.c === P.c" :x1="xs(PS[hover.k])" :x2="xs(PS[hover.k])" :y1="MT" :y2="MT + PH" class="cross" />
           <!-- series -->
           <g v-for="S in P.ser" :key="S.k">
-            <polyline :points="S.pts" class="ln" :class="[S.a, { ll: S.ll }]" />
-            <circle v-for="(u, k) in S.v" :key="k" :cx="xs(PS[k])" :cy="ys(u)" :r="S.ll ? 3 : 4" class="dot" :class="[S.a, { hol: S.ll }]" />
+            <path :d="`M ${S.pts}`" :style="{ d: `path('M ${S.pts}')` }" class="ln" :class="[S.a, { ll: S.ll }]" />
+            <template v-for="(u, k) in S.v" :key="k"><circle v-if="!isNaN(u)" :cx="xs(PS[k])" :cy="ys(u)" :r="S.ll ? 3 : 4" class="dot" :class="[S.a, { hol: S.ll }]" /></template>
           </g>
           <!-- tooltip -->
           <g v-if="hover && hover.c === P.c" :transform="`translate(${Math.min(xs(PS[hover.k]) + 8, ML + PW - 150)},${MT + 4})`">
@@ -113,12 +115,12 @@ function onMove(e: MouseEvent, c: Coll) {
 
 <style scoped>
 .br { display: flex; flex-direction: column; align-items: center; }
-.ctl { display: flex; align-items: center; gap: .3rem; font-size: .78rem; margin-bottom: .3rem; }
+.ctl { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem; font-size: .78rem; margin-bottom: .3rem; max-width: 100%; }
 .clbl { opacity: .6; margin-right: .2rem; }
 .clbl.ml { margin-left: 1rem; }
-button { border: 1px solid var(--br-line); border-radius: 5px; padding: .05rem .45rem; background: transparent; color: inherit; }
+button { border: 1px solid var(--br-line); border-radius: 5px; padding: .05rem .35rem; white-space: nowrap; background: transparent; color: inherit; }
 button.on { background: var(--br-ink); color: var(--br-bg); border-color: var(--br-ink); }
-.legend { margin-left: 1.2rem; display: inline-flex; align-items: center; gap: .3rem; }
+.legend { margin-left: .9rem; white-space: nowrap; display: inline-flex; align-items: center; gap: .3rem; }
 .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-left: .5rem; }
 .sw.swb { background: var(--br-bine); } .sw.swr { background: var(--br-ring); }
 .panels { display: flex; gap: 2rem; }
@@ -129,7 +131,8 @@ svg { overflow: visible; }
 .ax { font-size: 11px; fill: currentColor; opacity: .6; }
 .ax.end { text-anchor: end; } .ax.mid { text-anchor: middle; }
 .cross { stroke: currentColor; stroke-opacity: .35; stroke-dasharray: 3 3; }
-.ln { fill: none; stroke-width: 2; stroke-linejoin: round; transition: all .5s; }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; transition: d .5s; } /* CSS d: the line morphs between sizes */
+.gt { transition: transform .5s; } /* grid rows slide when the y domain changes */
 .ln.bine { stroke: var(--br-bine); } .ln.ring { stroke: var(--br-ring); }
 .dot { stroke: var(--br-bg); stroke-width: 2; transition: cy .5s; }
 .dot.bine { fill: var(--br-bine); } .dot.ring { fill: var(--br-ring); }

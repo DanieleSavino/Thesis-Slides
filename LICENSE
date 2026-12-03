@@ -19,3 +19,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+Not covered by this license:
+- Thesis/public/fonts/*.otf: URW++ fonts, GNU AGPL v3 with the PS/PDF font exception (see Thesis/public/fonts/README.md).
+- Thesis/public/*.png logos: HLC Lab and Sapienza Università di Roma, which belong to their respective owners.

@@ -8,7 +8,7 @@
  *  2 one root per channel: root of channel c = bit reversal of c (0, 4, 2, 6), tree rotated by the root
  *  3 fan-out: the log₂p children of the root move from rank to rank
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 
@@ -25,6 +25,8 @@ const CHUNKS = ['a', 'b', 'c']
 const tick = ref(0)
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => tick.value++, 750) })
+// restart the loop on every click, so the pipeline always starts from slot 0 instead of mid-cycle
+watch(() => props.step, () => { clearInterval(timer); tick.value = 0; timer = setInterval(() => tick.value++, 750) })
 onUnmounted(() => clearInterval(timer))
 const T = computed(() => (props.step >= 1 ? tick.value % 11 : -1)) // 8 slots + pause
 

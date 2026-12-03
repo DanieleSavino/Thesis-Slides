@@ -4,7 +4,7 @@
  *  left : Leonardo, 4 GPUs per node, p 4–64: Bine-PAT vs Bine butterfly vs NCCL ring
  * only = 'four' | 'one' shows a single panel.
  *  right: MeluXina, 1 GPU per node, p 4–32: Bine-PAT vs native PAT vs NCCL ring (native PAT needs 1 rank per node)
- * step = $clicks selects the block size (1 kB → 16 kB → 1 MB, plus 64 MB with only = 'one'); the buttons override it.
+ * step = $clicks selects the block size (1 kB → 16 kB → 1 MB; only = 'one': 16 kB → 1 MB → 64 MB); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
 import { bestAt, gain } from './gain'
@@ -12,8 +12,8 @@ import D from './binePat.json'
 
 const props = withDefaults(defineProps<{ step?: number; only?: 'four' | 'one' }>(), { step: 0 })
 const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
-// the single 1-GPU-per-node panel also steps to 64 MB
-const BY_STEP = props.only === 'one' ? ['1kB', '16kB', '1MB', '64MB'] : ['1kB', '16kB', '1MB']
+// the single 1-GPU-per-node panel starts at 16 kB and also steps to 64 MB
+const BY_STEP = props.only === 'one' ? ['16kB', '1MB', '64MB'] : ['1kB', '16kB', '1MB']
 const size = ref(BY_STEP[0])
 watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
 const lbl = (s: string) => s.replace('kB', ' kB').replace('MB', ' MB')
@@ -88,15 +88,15 @@ function onMove(e: MouseEvent, key: string, n: number) {
       <div v-for="P in panels" :key="P.key" class="panel">
         <div class="name">{{ P.title }} <span class="sub">{{ P.sub }}</span></div>
         <svg :viewBox="`0 0 ${W} ${H}`" :width="W" :height="H" @mousemove="onMove($event, P.key, P.n)" @mouseleave="hover = null">
-          <g v-for="t in P.ticks" :key="t">
-            <line :x1="ML" :x2="ML + PW" :y1="P.ys(t)" :y2="P.ys(t)" class="grid" />
-            <text :x="ML - 6" :y="P.ys(t) + 4" class="ax end">{{ tick(t) }}</text>
+          <g v-for="t in P.ticks" :key="t" class="gt" :style="{ transform: `translateY(${P.ys(t)}px)` }">
+            <line :x1="ML" :x2="ML + PW" y1="0" y2="0" class="grid" />
+            <text :x="ML - 6" y="4" class="ax end">{{ tick(t) }}</text>
           </g>
           <text v-for="p in P.ps" :key="p" :x="P.xs(p)" :y="MT + PH + 16" class="ax mid">{{ p }}</text>
           <text :x="ML + PW / 2" :y="H - 2" class="ax mid">ranks</text>
           <line v-if="hover && hover.key === P.key" :x1="P.xs(P.ps[hover.k])" :x2="P.xs(P.ps[hover.k])" :y1="MT" :y2="MT + PH" class="cross" />
           <g v-for="S in P.ser" :key="S.k">
-            <polyline :points="S.pts" class="ln" :class="'s-' + S.k" />
+            <path :d="`M ${S.pts}`" :style="{ d: `path('M ${S.pts}')` }" class="ln" :class="'s-' + S.k" />
             <template v-for="(u, i) in S.v" :key="i">
               <rect v-if="S.k === 'PAT'" :x="P.xs(P.ps[i]) - 4" :y="P.ys(u) - 4" width="8" height="8" class="dot" :class="'s-' + S.k" />
               <circle v-else :cx="P.xs(P.ps[i])" :cy="P.ys(u)" r="4" class="dot" :class="'s-' + S.k" />
@@ -135,9 +135,10 @@ svg { overflow: visible; }
 .ax { font-size: 11px; fill: currentColor; opacity: .6; }
 .ax.end { text-anchor: end; } .ax.mid { text-anchor: middle; }
 .cross { stroke: currentColor; stroke-opacity: .35; stroke-dasharray: 3 3; }
-.ln { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.dot { stroke: var(--pr-bg); stroke-width: 2; }
-.dl { font-size: 12px; font-weight: 600; fill: currentColor; }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; transition: d .5s; } /* CSS d: the line morphs between sizes */
+.gt { transition: transform .5s; } /* grid rows slide when the y domain changes */
+.dot { stroke: var(--pr-bg); stroke-width: 2; transition: cy .5s, y .5s; }
+.dl { font-size: 12px; font-weight: 600; fill: currentColor; transition: y .5s; }
 .tip { fill: var(--pr-bg); stroke: var(--pr-line); }
 .tt { font-size: 11px; fill: currentColor; } .tt.b { font-weight: 700; }
 .ln.s-BP { stroke: var(--pr-bp); } .dot.s-BP, .sw.s-BP { fill: var(--pr-bp); background: var(--pr-bp); }
