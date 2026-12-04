@@ -123,6 +123,26 @@ zoom: 0.92
 -->
 
 ---
+clicks: 4
+---
+
+<div class="kicker">The NCCL model · Protocols</div>
+
+# Protocols: Simple, LL, LL128
+
+<ProtoCompare :step="$clicks" class="mt-1" />
+
+<!--
+A protocol = how data and synchronisation are encoded in a slot.
+[click] Simple: raw data, then a memory fence, then the head/tail counter. Full bandwidth, but the fence + separate flag cost latency → large messages.
+[click] LL: every 8-byte store carries 4 B data + 4 B flag; the receiver polls the flag, no fence, consumes word by word → low latency, but half the bandwidth → small messages.
+[click] LL128: same idea on 128-byte lines (120 B data + 8 B flag), relies on NVLink delivering 128 B stores atomically and in order → near-Simple bandwidth with LL-like latency, only where the hardware guarantees it.
+[click] Payload per store: Simple 100%, LL 50%, LL128 93.75%.
+The algorithm/protocol pair is picked by NCCL's tuning model per message size; every pair is a separate compiled kernel.
+(Click the diagram to replay the animation.)
+-->
+
+---
 clicks: 2
 ---
 
