@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * Future work (thesis §9.1): each item paired with the limit it addresses.
- * step = $clicks reveals the rows; the double Bine tree is the highlight.
+ * step = $clicks reveals the rows; the double Bine tree and the hierarchical version (in progress) are highlighted.
  */
 withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 
 const ITEMS = [
   { tag: 'Allreduce', what: 'Double Bine tree', why: 'two complementary trees remove the root bottleneck at large vectors', hurdle: 'hurdle: a load-balancing rule for trees without fixed arity', main: true },
+  { tag: 'All collectives', what: 'Hierarchical Bine', why: 'node-aware variants that exploit the topology inside and across nodes', hurdle: 'in progress', main: true },
   { tag: 'Allgather · RS', what: 'Channel repartitioner', why: 'reassign work between channels as the window grows or shrinks', hurdle: 'pos-mode transfers past a few hundred kB; needs changes to NCCL’s channel model' },
   { tag: 'Baseline', what: 'Plain binomial tree in NCCL', why: 'same kernels, same system', hurdle: 'separates the gain of Bine distances from that of a pipelined tree' },
 ]

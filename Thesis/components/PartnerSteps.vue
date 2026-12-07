@@ -7,7 +7,7 @@
  *   Bine      log p steps, partners at (modulo) distance 3, 1, 1
  * step (= $clicks): number of slots/steps shown.
  * sequential: the algorithms run one after the other (ring slots 1..10, then binomial 11..13);
- *   a row not started yet is dimmed. Each row shows its α–β cost once it is done.
+ *   a row not started yet is dimmed. Each row shows what it is good for once it is done.
  */
 import { computed } from 'vue'
 
@@ -25,7 +25,7 @@ const mod = (x: number) => ((x % P) + P) % P
 const ringDist = (a: number, b: number) => Math.min(mod(a - b), mod(b - a))
 
 type Send = [number, number, number?] // from, to, chunk
-interface Sched { name: string; key: string; sub: string; cost: string; note: string; unit: string; pipe?: boolean; steps: Send[][] }
+interface Sched { name: string; key: string; sub: string; good: string; note: string; unit: string; pipe?: boolean; steps: Send[][] }
 
 // slot s: chunk c = s − i travels on the link i → i + 1, as long as it has left the root and not arrived
 const ringSteps: Send[][] = Array.from({ length: SLOTS }, (_, s) =>
@@ -35,16 +35,16 @@ const ringSteps: Send[][] = Array.from({ length: SLOTS }, (_, s) =>
 const schedules: Sched[] = [
   {
     name: 'Ring', key: 'ring', sub: `neighbours only · ${K} chunks pipelined`, unit: 'slot', pipe: true,
-    cost: '(p + k − 2)(α + n/k β)', note: 'latency linear in p · bandwidth ≈ nβ', steps: ringSteps,
+    good: 'best for large messages', note: 'steps grow with p, but every link stays busy', steps: ringSteps,
   },
   {
     name: 'Binomial tree', key: 'binomial', sub: 'log₂p steps · far partners', unit: 'step',
-    cost: 'log₂p (α + nβ)', note: 'but the first send crosses half the ring',
+    good: 'best for small messages', note: 'but the first send crosses half the ring',
     steps: [[[0, 4]], [[0, 2], [4, 6]], [[0, 1], [2, 3], [4, 5], [6, 7]]],
   },
   {
     name: 'Bine tree', key: 'bine', sub: 'log₂p steps · close partners', unit: 'step',
-    cost: 'log₂p (α + nβ)', note: 'and no edge longer than 3',
+    good: 'few steps and close partners', note: 'no edge longer than 3',
     steps: [[[0, 3]], [[0, 7], [3, 4]], [[0, 1], [7, 6], [3, 2], [4, 5]]],
   },
 ]
@@ -93,7 +93,7 @@ const curChunk = (cur: Send[], a: number, b: number) => {
     <div v-for="row in rows" :key="row.key" class="cell" :class="{ dim: row.waiting }">
       <div class="name" :class="'a-' + row.key">{{ row.name }}</div>
       <div class="sub">{{ row.sub }}</div>
-      <svg viewBox="0 0 190 190" width="190" height="190">
+      <svg viewBox="0 0 190 190" width="168" height="168">
         <defs>
           <marker :id="`ah-${row.key}`" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
             <path d="M0,0 L10,5 L0,10 z" class="ahead" />
@@ -123,7 +123,7 @@ const curChunk = (cur: Send[], a: number, b: number) => {
         <span class="done" :style="{ opacity: row.done ? 1 : 0 }">✓ done</span>
       </div>
       <div class="stat muted">Σ ring distance <b>{{ row.hops }}</b></div>
-      <div class="cost" :style="{ opacity: row.done ? 1 : 0 }">T = {{ row.cost }}</div>
+      <div class="good" :style="{ opacity: row.done ? 1 : 0 }">{{ row.good }}</div>
       <div class="note" :style="{ opacity: row.done ? 1 : 0 }">{{ row.note }}</div>
     </div>
   </div>
@@ -131,9 +131,9 @@ const curChunk = (cur: Send[], a: number, b: number) => {
 
 <style scoped>
 .ps { display: flex; justify-content: center; gap: 5rem; }
-.cell { display: flex; flex-direction: column; align-items: center; transition: opacity .4s; }
+.cell { display: flex; flex-direction: column; align-items: center; width: 260px; text-align: center; transition: opacity .4s; }
 .cell.dim { opacity: .15; }
-.cost { margin-top: .3rem; font-size: 1rem; font-weight: 700; font-family: 'KaTeX_Main', 'Times New Roman', serif; font-style: italic; transition: opacity .4s; }
+.good { margin-top: .3rem; font-size: 1rem; font-weight: 700; transition: opacity .4s; }
 .note { font-size: .75rem; opacity: .7; transition: opacity .4s; }
 .name { font-weight: 700; font-size: 1.05rem; }
 .name.a-ring { color: var(--ps-ring); }
@@ -148,9 +148,9 @@ const curChunk = (cur: Send[], a: number, b: number) => {
 .send { stroke: currentColor; stroke-opacity: 0.35; stroke-width: 2; }
 .send.cur { stroke: var(--ps-accent); stroke-opacity: 1; stroke-width: 3; }
 .ahead { fill: var(--ps-accent); }
-.stat { font-size: 0.85rem; }
+.stat { font-size: 0.85rem; position: relative; }
 .muted { opacity: 0.7; }
-.done { color: var(--ps-bine); font-weight: 700; margin-left: .4rem; transition: opacity .3s; }
+.done { position: absolute; left: 100%; white-space: nowrap; color: var(--ps-bine); font-weight: 700; margin-left: .4rem; transition: opacity .3s; }
 </style>
 
 <style>

@@ -3,9 +3,9 @@
  * Ring allreduce = reduce-scatter + allgather (thesis §2.2.1, Eqs. 2.1–2.3, Table 2.5), p = 8.
  * Rows = ranks, columns = blocks of n/p. Cell shade = how many ranks' contributions it already sums.
  * step = $clicks:
- *  1 reduce-scatter (loops): step t, rank r sends block r − t to r + 1, which adds it → r ends with block r + 1 fully reduced
- *  2 allgather (loops, from the reduce-scatter result): the reduced blocks travel the same ring
- *  3 costs: ring vs butterfly (same bandwidth term, log₂p instead of p − 1 steps)
+ *  1 reduce-scatter (plays once): step t, rank r sends block r − t − 1 to r + 1, which adds it → r ends with block r fully reduced (diagonal)
+ *  2 allgather (plays once, from the reduce-scatter result): the reduced blocks travel the same ring
+ *  3 steps: ring vs butterfly (same bytes, log₂p instead of p − 1 steps)
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
@@ -21,13 +21,13 @@ function run() {
   const rs: State[] = [{ c, hot: new Set() }]
   for (let t = 0; t < P - 1; t++) {
     const n = c.map((row) => [...row]); const hot = new Set<string>()
-    for (let r = 0; r < P; r++) { const b = mod(r - t), to = mod(r + 1); n[to][b] = c[to][b] + c[r][b]; hot.add(`${to},${b}`) }
+    for (let r = 0; r < P; r++) { const b = mod(r - t - 1), to = mod(r + 1); n[to][b] = c[to][b] + c[r][b]; hot.add(`${to},${b}`) }
     c = n; rs.push({ c, hot })
   }
   const ag: State[] = [rs[P - 1]]
   for (let t = 0; t < P - 1; t++) {
     const n = c.map((row) => [...row]); const hot = new Set<string>()
-    for (let r = 0; r < P; r++) { const b = mod(r + 1 - t), to = mod(r + 1); n[to][b] = P; hot.add(`${to},${b}`) }
+    for (let r = 0; r < P; r++) { const b = mod(r - t), to = mod(r + 1); n[to][b] = P; hot.add(`${to},${b}`) }
     c = n; ag.push({ c, hot })
   }
   return { rs, ag }
@@ -40,9 +40,9 @@ onMounted(() => { timer = setInterval(() => tick.value++, 750) })
 onUnmounted(() => clearInterval(timer))
 watch(() => props.step, () => { tick.value = 0 })
 
-const PERIOD = P + 1 // 7 steps + 2 pause frames (frames 0..8)
 const phase = computed(() => (props.step === 1 ? 'rs' : props.step === 2 ? 'ag' : props.step >= 3 ? 'done' : 'start'))
-const t = computed(() => Math.min(tick.value % (PERIOD + 1), P - 1))
+// play once and stop on the last step
+const t = computed(() => Math.min(tick.value, P - 1))
 const state = computed<State>(() => {
   if (phase.value === 'start') return rs[0]
   if (phase.value === 'rs') return rs[t.value]
@@ -79,21 +79,19 @@ const full = (r: number, b: number) => state.value.c[r][b] === P
 
     <div class="side">
       <div class="ph" :class="{ hide: step < 1 }">
-        <b>Reduce-scatter</b>: p − 1 steps, send n/p, add it → rank r owns block r + 1
-        <div class="f">(p − 1) α + nβ</div>
+        <b>Reduce-scatter</b>: p − 1 steps, send n/p, add it → rank r owns block r
       </div>
       <div class="ph" :class="{ hide: step < 2 }">
-        <b>Allgather</b>: the reduced blocks travel the same ring
-        <div class="f">(p − 1) α + nβ</div>
+        <b>Allgather</b>: the reduced blocks travel the same ring, p − 1 more steps
       </div>
       <table :class="{ hide: step < 3 }">
-        <thead><tr><th>allreduce</th><th>latency</th><th>bandwidth</th></tr></thead>
+        <thead><tr><th>allreduce</th><th>steps</th><th>bytes sent per rank</th></tr></thead>
         <tbody>
-          <tr class="rg"><td>Ring</td><td>2(p − 1) α</td><td>2 nβ</td></tr>
-          <tr class="bf"><td>Butterfly</td><td>2 log₂p α</td><td>2 nβ</td></tr>
+          <tr class="rg"><td>Ring</td><td>2(p − 1)</td><td>≈ 2n</td></tr>
+          <tr class="bf"><td>Butterfly</td><td>2 log₂p</td><td>≈ 2n</td></tr>
         </tbody>
       </table>
-      <div class="key" :class="{ hide: step < 3 }">both bandwidth-optimal; the butterfly only cuts the steps</div>
+      <div class="key" :class="{ hide: step < 3 }">both send the minimum number of bytes; the butterfly only cuts the steps</div>
     </div>
   </div>
 </template>

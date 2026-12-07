@@ -1,34 +1,40 @@
 <script setup lang="ts">
 /**
- * Conclusions (thesis Ch. 9): the four components, where each wins and where it does not.
- * step = $clicks reveals the cards one by one; the allreduce card is the highlight.
+ * Conclusions (thesis Ch. 9): one card per collective, where Bine wins and which workloads use it.
+ * step = $clicks reveals the cards one by one; the allreduce card (full width) is the highlight.
  */
 withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 
 const CARDS = [
   {
-    coll: 'Broadcast · Reduce', how: 'Bine tree',
-    hero: 'up to 4.9×', heroSub: 'vs ring, best protocol, 16 kB, 128 ranks',
-    win: 'beats the ring from 1 kB once there are enough ranks',
-    lose: 'ring wins at 64 MB (bandwidth-bound) and inside one node',
+    coll: 'Broadcast', how: 'Bine tree',
+    hero: 'up to +4.9×', heroSub: 'vs ring, 16 kB, 128 ranks',
+    win: 'at 128 ranks faster than the ring at every size, 1 kB → 64 MB',
+    use: 'distributed GEMM (SUMMA row/column broadcasts), sending the model to every GPU',
   },
   {
-    coll: 'Allgather · Reduce-scatter', how: 'Bine butterfly',
-    hero: 'up to +90%', heroSub: 'vs ring, best protocol, 1 kB, 64 ranks',
-    win: 'pays off in pos mode: small blocks, whole windows per channel',
-    lose: 'slice mode: every strategy falls back to block-by-block',
+    coll: 'Reduce', how: 'Bine tree',
+    hero: 'up to +4.9×', heroSub: 'vs ring, 16 kB, 128 ranks',
+    win: 'at 128 ranks faster than the ring from 1 kB to 4 MB',
+    use: '2.5D / 3D matrix multiply (summing partial products), a global result on one GPU',
   },
   {
-    coll: 'Allgather on PAT', how: 'Bine schedule, PAT machinery',
-    hero: 'up to +51%', heroSub: 'vs ring, best protocol, 16 kB, 1 GPU/node',
-    win: 'layout no longer matters; 5–10 % faster than native PAT ≥ 1 MB',
-    lose: 'native PAT faster on small blocks; not faster with 4 GPUs/node',
+    coll: 'Allgather', how: 'Bine butterfly',
+    hero: 'up to +2.2×', heroSub: 'vs ring, 16 B, 128 ranks',
+    win: 'small blocks from 32 ranks; at 128 ranks up to 4 MB',
+    use: 'matrix-vector products (every GPU needs the whole vector), N-body, sharded AI models',
+  },
+  {
+    coll: 'Reduce-scatter', how: 'Bine butterfly',
+    hero: 'up to +2.5×', heroSub: 'vs ring, 16 B, 128 ranks',
+    win: 'small blocks from 32 ranks; most sizes ≤ 1 MB at 128 ranks',
+    use: 'Mixture-of-Experts layers (combining expert outputs), sharded AI training',
   },
   {
     coll: 'Allreduce', how: 'multi-root pipelined Bine tree',
-    hero: 'up to +39%', heroSub: 'vs best NCCL, best protocol, 1 MB, 16 ranks',
-    win: 'fastest at 1 MB on every scale, at 4 MB from 32 ranks; matches the NCCL tree up to 1 MB',
-    lose: 'single tree per channel: 2.3× behind at 64 MB',
+    hero: 'up to +39%', heroSub: 'vs best NCCL, 1 MB, 16 ranks',
+    win: 'fastest algorithm at 1 MB from 16 ranks and at 4 MB from 32 ranks',
+    use: 'AI training (summing the gradients at every step), scientific simulations and solvers',
     main: true,
   },
 ]
@@ -48,15 +54,16 @@ const CARDS = [
         </div>
       </div>
       <div class="ln ok"><span>✓</span>{{ c.win }}</div>
-      <div class="ln bad"><span>✗</span>{{ c.lose }}</div>
+      <div class="ln use"><span>↳</span>{{ c.use }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.cc { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1rem; margin-top: .8rem; }
-.card2 { background: var(--c-card); border-radius: 10px; padding: .7rem .95rem; border: 2px solid transparent;
-         transition: opacity .4s, transform .4s; display: flex; flex-direction: column; gap: .3rem; }
+.cc { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem 1rem; margin-top: .5rem; }
+.card2.main { grid-column: 1 / -1; }
+.card2 { background: var(--c-card); border-radius: 10px; padding: .5rem .95rem; border: 2px solid transparent;
+         transition: opacity .4s, transform .4s; display: flex; flex-direction: column; gap: .15rem; }
 .card2.hide { opacity: 0; transform: translateY(8px); }
 .card2.main { border-color: var(--cc-main); }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; margin-bottom: .15rem; }
@@ -67,7 +74,7 @@ const CARDS = [
 .nsub { font-size: .66rem; opacity: .65; }
 .ln { font-size: .8rem; line-height: 1.35; display: flex; gap: .4rem; }
 .ln span { font-weight: 800; }
-.ln.ok span { color: var(--cc-ok); } .ln.bad span { color: var(--cc-bad); }
+.ln.ok span { color: var(--cc-ok); } .ln.use { opacity: .8; } .ln.use span { color: var(--cc-main); }
 </style>
 
 <style>

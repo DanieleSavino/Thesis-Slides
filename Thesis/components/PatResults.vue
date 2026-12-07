@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * Bine allgather on the PAT machinery (thesis §6.8), SIMPLE, median latency, best strategy per point.
+ * Bine allgather on the PAT machinery (thesis §6.8), median latency, best strategy per point.
  *  left : Leonardo, 4 GPUs per node, p 4–64: Bine-PAT vs Bine butterfly vs NCCL ring
  * only = 'four' | 'one' shows a single panel.
  *  right: MeluXina, 1 GPU per node, p 4–32: Bine-PAT vs native PAT vs NCCL ring (native PAT needs 1 rank per node)
  * step = $clicks selects the block size (1 kB → 16 kB → 1 MB; only = 'one': 16 kB → 1 MB → 64 MB); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
-import { bestAt, gain } from './gain'
+import { bestAt, delta } from './gain'
 import D from './binePat.json'
 
 const props = withDefaults(defineProps<{ step?: number; only?: 'four' | 'one' }>(), { step: 0 })
@@ -62,7 +62,7 @@ const panels = computed(() => PANELS.filter((P) => !props.only || P.key === prop
     const v = g[k][size.value] as number[]
     const i = bestAt(v.map((u, j) => u / bp[j]), P.key === 'four')
     const r = v[i] / bp[i]
-    return { vs: SHORT[k], p: ps[i], txt: r === 1 ? 'equal' : r > 1 ? `Bine-PAT ${gain(r)}` : `${SHORT[k]} ${gain(1 / r)}`, win: r >= 1 }
+    return { vs: SHORT[k], p: ps[i], txt: r === 1 ? 'equal' : `Bine-PAT ${delta(r)}`, win: r >= 1 }
   })
   return { ...P, ps, n, xs, ys, ser, chips, ticks }
 }))
@@ -110,8 +110,7 @@ function onMove(e: MouseEvent, key: string, n: number) {
           </g>
         </svg>
         <div class="sp">
-          <span class="spl">best p</span>
-          <span v-for="c in P.chips" :key="c.vs" class="chip">vs {{ c.vs }} <b :class="{ lose: !c.win }">{{ c.txt }}</b> <i>p = {{ c.p }}</i></span>
+          <span v-for="c in P.chips" :key="c.vs" class="chip"><span class="spl">vs {{ c.vs }}</span> <b :class="c.win ? 'win' : 'lose'">{{ c.txt }}</b> <i>p = {{ c.p }}</i></span>
         </div>
       </div>
     </div>
@@ -147,15 +146,16 @@ svg { overflow: visible; }
 .ln.s-RING { stroke: var(--pr-ring); } .dot.s-RING, .sw.s-RING { fill: var(--pr-ring); background: var(--pr-ring); }
 .sp { font-size: .85rem; margin-top: .2rem; display: flex; gap: .5rem; align-items: center; white-space: nowrap; }
 .spl { opacity: .65; }
+.chip .spl + b { margin-left: .25rem; }
 .chip { border: 1px solid var(--pr-line); border-radius: 6px; padding: .05rem .5rem; }
-.chip b { margin-left: .25rem; }
 .chip i { font-style: normal; opacity: .6; margin-left: .3rem; }
-.lose { color: var(--pr-bad); }
+.win { color: var(--pr-win); }
+.lose { color: var(--pr-lose); }
 </style>
 
 <style>
 .pr { --pr-bp: #7c3aed; --pr-bf: #059669; --pr-pat: #475569; --pr-ring: #c2410c; --pr-bad: #c2410c;
-      --pr-line: #e2e8f0; --pr-ink: #0f172a; --pr-bg: #ffffff; }
+      --pr-line: #e2e8f0; --pr-ink: #0f172a; --pr-bg: #ffffff; --pr-win: #16a34a; --pr-lose: #dc2626; }
 html.dark .pr { --pr-bp: #a78bfa; --pr-bf: #059669; --pr-pat: #cbd5e1; --pr-ring: #ea580c; --pr-bad: #fb923c;
-      --pr-line: #334155; --pr-ink: #e2e8f0; --pr-bg: #121212; }
+      --pr-line: #334155; --pr-ink: #e2e8f0; --pr-bg: #121212; --pr-win: #4ade80; --pr-lose: #f87171; }
 </style>
