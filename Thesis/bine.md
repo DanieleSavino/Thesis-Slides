@@ -151,7 +151,7 @@ Prossima: come si ottiene il butterfly Bine.
 -->
 
 ---
-clicks: 11
+clicks: 7
 ---
 
 <div class="kicker">Background · Allgather & Reduce-scatter</div>
@@ -163,8 +163,9 @@ clicks: 11
 <!--
 Il butterfly dell'allgather srotolato nel tempo: colonne = rank, righe = passi. A ogni passo ogni rank scambia tutto quello che ha con il partner a distanza 4, 2, 1.
 [click] Seguiamo solo il blocco 0: i link che lo trasportano formano un albero — al passo 1 va a 4, al passo 2 a 2 e 6, al passo 3 al resto. Il butterfly è 8 alberi così, uno per blocco, che girano insieme.
-[click ×7] Gli altri sette blocchi, uno per click, ciascuno da solo: l'albero del blocco b è quello del blocco 0 traslato di b (XOR con b), con la stessa forma. Sono gli 8 alberi che girano insieme nel butterfly.
-[click] Torno all'albero del blocco 0 e lo stacco dal butterfly: è l'albero binomiale della slide della costruzione, somma delle distanze 12, partner di 0 a 4, 2, 1.
+[click ×2] Gli alberi dei blocchi 4 e 7, ciascuno da solo: l'albero del blocco b è quello del blocco 0 traslato di b (XOR con b), con la stessa forma. Il butterfly sono 8 alberi così che girano insieme.
+[click] Torno all'albero del blocco 0.
+[click] Lo stacco dal butterfly: è l'albero binomiale della slide della costruzione, somma delle distanze 12, partner di 0 a 4, 2, 1.
 [click] Rinomino i rank con il remapping di Bine: lo stesso albero diventa l'albero Bine. Stessa forma, stessi passi, archi più corti: partner di 0 a 3, 1, 1, somma 9.
 [click] Lo rimetto dentro: 8 alberi Bine insieme sono il butterfly Bine, partner a distanza 3, 1, 1, stessi 3 passi, stessi byte. Colonne srotolate come nella costruzione (… 6, 7, 0, 1 …): i due link tratteggiati fanno il giro del ring. Il prezzo è il layout: i blocchi che un rank invia non sono contigui nel buffer utente, quindi vanno ridistribuiti — quattro strategie (send, permute, block-by-block, double send), basta citarle.
 -->

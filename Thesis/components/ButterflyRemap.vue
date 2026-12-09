@@ -8,10 +8,11 @@
  * step = $clicks:
  *  0 the butterfly
  *  1 block 0's tree lights up inside it
- *  2 … 8 the tree of block 1 … 7 alone, one per click (block 0's tree is hidden again)
- *  9 tree 0 comes back alone, the rest fades, the tree detaches and becomes the main picture
- *  10 relabel with the Bine remapping → Bine tree
- *  11 the Bine tree goes back into the Bine butterfly (columns unrolled as on the construction slide,
+ *  2, 3 the tree of block 4, then of block 7, alone (block 0's tree is hidden again)
+ *  4 back to block 0's tree, still inside the butterfly
+ *  5 the rest fades, the tree detaches and becomes the main picture
+ *  6 relabel with the Bine remapping → Bine tree
+ *  7 the Bine tree goes back into the Bine butterfly (columns unrolled as on the construction slide,
  *    … 6, 7, 0, 1 … 5; the one link that wraps around the ring is drawn as two stubs off the sides)
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -46,8 +47,8 @@ const treeX = (i: number) => MID + (TX[i] - 1.5) * LEAF
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 // ---------- animation: T goes 0 → 1 (highlight) → 2 (detach) ----------
-// T: 0 butterfly · 1 inside the butterfly (trees shown one at a time, no morph) · 2 detached (relabel at click 10 does not move anything) · 3 back in the Bine butterfly
-const goalOf = (s: number) => (s <= 0 ? 0 : s <= 8 ? 1 : s <= 10 ? 2 : 3)
+// T: 0 butterfly · 1 inside the butterfly (trees shown one at a time, no morph) · 2 detached (relabel at click 6 does not move anything) · 3 back in the Bine butterfly
+const goalOf = (s: number) => (s <= 0 ? 0 : s <= 4 ? 1 : s <= 6 ? 2 : 3)
 const T = ref(goalOf(props.step))
 let raf = 0
 watch(() => goalOf(props.step), (goal) => {
@@ -65,8 +66,10 @@ watch(() => goalOf(props.step), (goal) => {
 })
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 const smooth = (t: number) => t * t * (3 - 2 * t)
-// which tree is drawn inside the butterfly: tree 0 at click 1 and again from click 9 (the detach), tree b at click b+1 otherwise
-const treeOn = (b: number) => (b === 0 ? props.step === 1 || props.step >= 9 : props.step >= 2 && props.step <= 8 && props.step - 1 === b)
+// which tree is drawn inside the butterfly at clicks 1…4; tree 0 stays on from click 5 (the detach)
+const SHOWN = [0, 4, 7, 0]
+const shownAt = (s: number) => (s >= 1 && s <= SHOWN.length ? SHOWN[s - 1] : s > SHOWN.length ? 0 : -1)
+const treeOn = (b: number) => shownAt(props.step) === b
 const m = computed(() => smooth(Math.min(1, Math.max(0, T.value - 1))))
 const e = computed(() => smooth(Math.min(1, Math.max(0, T.value - 2))))
 
@@ -83,7 +86,7 @@ const others = BINO.slice(1).map((b) => ({
   nodes: BINO.map((c) => ({ c, x: colX(c ^ b), y: rowY(STEP[c]), label: c ^ b })),
 }))
 
-const bine = computed(() => props.step >= 10)
+const bine = computed(() => props.step >= 6)
 const lab = computed(() => (bine.value ? BINE : BINO))
 
 // ---------- the butterfly ----------
@@ -132,16 +135,17 @@ const rootPartners = computed(() => [4, 2, 1].map((c) => dist(lab.value[0], lab.
 const title = computed(() => {
   const s = props.step
   if (s <= 0) return 'Butterfly allgather'
-  if (s <= 8) return `Butterfly allgather · block ${s - 1}`
-  return ['Binomial tree', 'Bine tree', 'Bine butterfly allgather'][Math.min(s - 9, 2)]
+  if (s <= 4) return `Butterfly allgather · block ${SHOWN[s - 1]}`
+  return ['Binomial tree', 'Bine tree', 'Bine butterfly allgather'][Math.min(s - 5, 2)]
 })
 const caption = computed(() => {
   const s = props.step
   if (s <= 0) return 'Butterfly allgather on 8 ranks: at each step every rank swaps all it holds with its partner at distance 4, 2, 1'
   if (s === 1) return 'Follow block 0 only: the links that carry it form a tree'
-  if (s <= 8) return `Tree rooted at rank ${s - 1}: the links that carry block ${s - 1}`
-  if (s === 9) return 'Pull it out: it is the binomial tree of the construction slide'
-  if (s === 10) return 'Relabel its ranks with the Bine remapping: the same tree becomes the Bine tree, every edge shorter'
+  if (s <= 3) return `Tree rooted at rank ${SHOWN[s - 1]}: the links that carry block ${SHOWN[s - 1]} — same shape, shifted`
+  if (s === 4) return 'Back to block 0: 8 such trees run at once in the butterfly'
+  if (s === 5) return 'Pull it out: it is the binomial tree of the construction slide'
+  if (s === 6) return 'Relabel its ranks with the Bine remapping: the same tree becomes the Bine tree, every edge shorter'
   return 'Put it back: 8 Bine trees at once = the Bine butterfly, partners at distance 3, 1, 1 (ranks unrolled: … 6, 7, 0, 1 …)'
 })
 </script>
@@ -166,7 +170,7 @@ const caption = computed(() => {
       <g v-for="t in others" :key="'t' + t.b" class="fade" :style="{ opacity: (treeOn(t.b) ? 1 : 0) * (1 - m) }">
         <path v-for="(d, j) in t.edges" :key="'p' + j" :d="d" class="tedge other" :style="{ stroke: t.color }" />
         <g v-for="n in t.nodes" :key="'n' + n.c" :transform="`translate(${n.x},${n.y})`">
-          <circle :r="NR" class="node" :style="{ fill: t.color }" />
+          <circle :r="NR" class="node" :class="{ root: n.label === t.b }" :style="{ fill: COLORS[n.label] }" />
           <text dy="0.35em" class="lbl">{{ n.label }}</text>
         </g>
       </g>
@@ -199,7 +203,7 @@ const caption = computed(() => {
       Σ distance <b>{{ total }}</b> · rank 0's partners at distance <b>{{ rootPartners }}</b>
     </div>
     <div class="caption">{{ caption }}</div>
-    <div class="price" :style="{ opacity: step >= 11 ? 1 : 0 }">
+    <div class="price" :style="{ opacity: step >= 7 ? 1 : 0 }">
       Same 3 steps, same bytes · the price: the blocks a rank sends are not contiguous in the user buffer → redistribution
       (send · permute · block-by-block · double send)
     </div>
