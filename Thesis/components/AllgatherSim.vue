@@ -95,8 +95,8 @@ function totals(algo: Algo, upto: number) {
 const MAX_TOTAL = Math.max(...props.algos.map((a) => totals(a, sims[a].length).xTotal))
 
 // ---------- geometry ----------
-const CW = 50
-const GAP = 46
+const CW = 84
+const GAP = 72
 const X0 = 26
 const Y = 92 // node centre
 const W = 2 * X0 + (P - 1) * CW + GAP
@@ -165,19 +165,13 @@ const rows = computed(() => { let offset = 0; return props.algos.map((algo) => {
                 :style="row.have[r - 1][b - 1] ? { fill: COLORS[b - 1] } : {}" />
         </g>
       </svg>
-
-      <div class="stats">
-        <div class="k">blocks over the global link</div>
-        <div class="bar"><div class="fill" :class="'a-' + row.algo" :style="{ width: `${(100 * row.xTotal) / MAX_TOTAL}%` }" /></div>
-        <div class="v"><b>{{ row.xTotal }}</b> total · busiest step <b>{{ row.peak }}</b> per direction</div>
-      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .ag { display: flex; flex-direction: column; gap: .4rem; }
-.row { display: grid; grid-template-columns: 120px auto 210px; align-items: center; gap: 1rem; transition: opacity .4s; }
+.row { display: grid; grid-template-columns: 120px auto; align-items: center; gap: 1rem; transition: opacity .4s; }
 .row.dim { opacity: .15; }
 .name { font-weight: 700; font-size: 1.1rem; }
 .name.a-ring { color: var(--ag-ring); }
@@ -202,14 +196,6 @@ svg { overflow: visible; }
 .fx { fill: var(--ag-x); }
 .fl { fill: currentColor; fill-opacity: .45; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-.stats { font-size: .78rem; }
-.k { opacity: .7; }
-.bar { height: 10px; border-radius: 5px; background: var(--ag-grp); margin: .25rem 0; overflow: hidden; }
-.fill { height: 100%; border-radius: 5px; transition: width .5s; }
-.fill.a-ring { background: var(--ag-ring); }
-.fill.a-binomial, .fill.a-halving { background: var(--ag-binomial); }
-.fill.a-bruck { background: var(--ag-pat); }
-.fill.a-bine { background: var(--ag-bine); }
 </style>
 
 <style>
