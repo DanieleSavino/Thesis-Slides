@@ -31,9 +31,9 @@ const CARDS = [
     use: 'Mixture-of-Experts layers (combining expert outputs), sharded AI training',
   },
   {
-    coll: 'Allreduce', how: 'multi-root pipelined Bine tree',
-    hero: 'up to +39%', heroSub: 'vs best NCCL, 1 MB, 16 ranks',
-    win: 'fastest algorithm at 1 MB from 16 ranks and at 4 MB from 32 ranks',
+    coll: 'Allreduce', how: 'multi-root pipelined Bine tree · Bine butterfly',
+    hero: 'up to +2.4×', heroSub: 'vs best NCCL, 4 MB, 128 ranks',
+    win: 'fastest algorithm from 256 kB to 4 MB from 16 ranks up',
     use: 'AI training (summing the gradients at every step), scientific simulations and solvers',
     main: true,
   },

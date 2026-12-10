@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Allreduce results (thesis §7.4): MeluXina, 4× A100 per node, p 4–128, median of 40 runs.
- * One panel, each point = the faster of NCCL's SIMPLE and LL protocols for that algorithm; series: Bine tree, NCCL tree, NCCL ring, Bine butterfly (send).
- * Chip at the scale where the Bine tree does best (p = 4 excluded, single node): Bine tree vs the faster NCCL algorithm (tree or ring).
- * step = $clicks selects the size (1 kB → 1 MB → 4 MB → 64 MB; 16 kB and 256 kB only via their buttons); the buttons override it.
+ * One panel, each point = the faster of NCCL's SIMPLE and LL protocols for that algorithm; series: Bine tree (best of tree and hier-permutation), NCCL tree, NCCL ring, Bine butterfly (best of butterfly and hier, send and block-by-block).
+ * Chip at the scale where Bine does best (p = 4 excluded, single node): the better of Bine tree and Bine butterfly vs the faster NCCL algorithm (tree or ring).
+ * step = $clicks selects the size (256 kB → 1 MB → 4 MB → 64 MB; 1 kB and 16 kB only via their buttons); the buttons override it.
  */
 import { computed, ref, watch } from 'vue'
 import { bestAt, delta } from './gain'
@@ -11,7 +11,7 @@ import D from './bineAllreduce.json'
 
 const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
 const SIZES = ['1kB', '16kB', '256kB', '1MB', '4MB', '64MB']
-const BY_STEP = ['1kB', '1MB', '4MB', '64MB']
+const BY_STEP = ['256kB', '1MB', '4MB', '64MB']
 const size = ref(BY_STEP[0])
 watch(() => props.step, (s) => { size.value = BY_STEP[Math.min(s, BY_STEP.length - 1)] }, { immediate: true })
 const lbl = (s: string) => s.replace('kB', ' kB').replace('MB', ' MB')
@@ -26,7 +26,7 @@ const PW = W - ML - MR, PH = H - MT - MB
 const xs = (p: number) => ML + (Math.log2(p) - 2) / N * PW
 const fmt = (us: number) => (us >= 1000 ? `${+(us / 1000).toPrecision(3)} ms` : `${+us.toPrecision(3)} µs`)
 const tk = (us: number) => (us >= 1000 ? `${us / 1000} ms` : `${us} µs`)
-const raw = (pr: string, a: string) => (D as any)[pr][a][size.value] as number[]
+const raw = (pr: string, a: string) => ((D as any)[pr][a][size.value] as number[]).slice(0, PS.length)
 // each algorithm with its faster protocol at every point
 const g = (a: string) => raw('SIMPLE', a).map((u, i) => Math.min(u, raw('LL', a)[i]))
 
@@ -44,13 +44,15 @@ const panel = computed(() => {
   return { ser }
 })
 
-// Bine tree vs the faster of NCCL tree and ring, at the scale where the Bine tree does best
+// best Bine variant (tree or butterfly) vs the faster of NCCL tree and ring, at the scale where Bine does best
 const chip = computed(() => {
-  const bt = g('BINE-TREE'), tr = g('TREE'), rg = g('RING')
+  const bt = g('BINE-TREE'), bf = g('BINE-BUTTERFLY-SEND'), tr = g('TREE'), rg = g('RING')
+  const bine = bt.map((u, i) => Math.min(u, bf[i]))
   const nccl = tr.map((u, i) => Math.min(u, rg[i]))
-  const i = bestAt(nccl.map((u, j) => u / bt[j]))
-  const r = nccl[i] / bt[i]
-  return { t: r === 1 ? 'equal' : `Bine tree ${delta(r)}`, win: r >= 1, p: PS[i] }
+  const i = bestAt(nccl.map((u, j) => u / bine[j]))
+  const r = nccl[i] / bine[i]
+  const who = bt[i] <= bf[i] ? 'tree' : 'butterfly'
+  return { t: r === 1 ? 'equal' : `Bine ${who} ${delta(r)}`, win: r >= 1, p: PS[i] }
 })
 
 const hover = ref<number | null>(null)
@@ -91,7 +93,7 @@ function onMove(e: MouseEvent) {
             <text v-for="(S, j) in [...panel.ser].reverse()" :key="S.a" x="8" :y="30 + j * 14" class="tt">{{ NAMES[S.a] }}: {{ fmt(S.v[hover]) }}</text>
           </g>
         </svg>
-        <!-- chip centred under the plot: Bine tree vs the faster NCCL algorithm at its best p -->
+        <!-- chip centred under the plot: best Bine variant vs the faster NCCL algorithm at its best p -->
         <span class="chip"><b :class="chip.win ? 'win' : 'lose'">{{ chip.t }}</b> <i>p = {{ chip.p }}</i></span>
       </div>
     </div>

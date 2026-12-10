@@ -171,26 +171,6 @@ Il butterfly dell'allgather srotolato nel tempo: colonne = rank, righe = passi. 
 -->
 
 ---
-clicks: 4
----
-
-<div class="kicker">Implementation · Channels</div>
-
-# Splitting a window over channels: slice or pos
-
-<ChannelSplit :step="$clicks" class="mt-1" />
-
-<!--
-Vincolati dal modello di NCCL: un channel = un thread block con la sua fetta del buffer e le sue connessioni, entrambe fissate prima che parta il kernel (l'host calcola la partizione, le connessioni vengono aperte all'init). Una finestra del butterfly si dimezza o raddoppia a ogni passo, le fette no.
-Una chiamata consuma sempre un intero step della FIFO (un chunk), qualunque cosa sposti.
-[click] Slice mode (default di NCCL): ogni channel ha una fetta di ogni blocco, quindi una finestra di g blocchi sono g pezzi a stride → g chiamate. Blocchi piccoli: 4 step, vuoti al 90%.
-[click] Pos mode: un channel possiede blocchi interi, la finestra è un'unica sequenza contigua → 1 step. Grande vantaggio per i blocchi piccoli (allgather 1 kB, 64 rank: 191 µs contro 609 µs del block-by-block).
-[click] Blocchi grandi: lo slice va bene (chunk pieni, tutti i channel). Pos: una finestra di 2^k posizioni tocca solo ⌈2^k nc/p⌉ channel, gli altri restano inattivi → qui il doppio degli step.
-[click] Quindi si cambia modalità a nc·S per blocco, con S = 16 KiB trovato con uno sweep. Ma ogni modalità è solo il male minore: lo slice spreca step della FIFO, il pos spreca channel. L'ideale sarebbero chunk pieni su ogni channel.
-Permute non può usare la pos mode (la sua permutazione finale attraversa i channel, e non c'è una barriera tra channel).
--->
-
----
 clicks: 3
 ---
 
@@ -277,7 +257,7 @@ clicks: 3
 
 # Bine tree vs NCCL tree, ring and Bine butterfly
 
-<div class="howto -mt-4">Lower is better · chip: Bine tree vs best NCCL, <span class="win">+ faster</span> / <span class="lose">− slower</span></div>
+<div class="howto -mt-4">Lower is better · chip: best Bine vs best NCCL, <span class="win">+ faster</span> / <span class="lose">− slower</span></div>
 
 <ArResults :step="$clicks" />
 
@@ -309,7 +289,7 @@ Una card per collettiva: dove la struttura di Bine si ripaga dentro NCCL.
 [click] Reduce: stesso quadro, +4.9× a 16 kB e 128 rank, ma il ring si riprende i 64 MB a ogni scala (limitato dalla banda).
 [click] Allgather: fino a +2.2× rispetto al ring (16 B, 128 rank); Bine davanti da 32 rank sui blocchi piccoli, e a 128 rank fino a 4 MB. Il butterfly conviene solo in pos mode; in slice mode ogni strategia degrada a block-by-block.
 [click] Reduce-scatter: fino a +2.5× (16 B, 128 rank); a 128 rank Bine vince fino a 1 MB tranne a 16 kB (−33%), il ring si prende 4 MB e 64 MB.
-[click] Allreduce, il contributo principale: non una delle allreduce del paper (entrambe basate sul butterfly), ma reduce + broadcast sull'albero Bine, con una root per channel. La più veloce a 1 MB da 16 rank in su, a 4 MB da 32 rank; sotto 1 MB l'albero NCCL resta davanti, da −19% a −1.9×. L'allreduce butterfly è da −28% a −3.0× a 1 MB.
+[click] Allreduce, il contributo principale: reduce + broadcast sull'albero Bine con una root per channel, e il butterfly Bine; per ogni punto vale il migliore dei due. Il più veloce da 256 kB a 4 MB da 16 rank in su: fino a +2.4× rispetto al miglior NCCL a 4 MB e 128 rank (+2.2× a 64 rank), +1.8× a 1 MB da 32 rank in su, +52% a 256 kB e 128 rank. Sotto 256 kB l'albero NCCL resta davanti (da −12% a −1.6×), a 64 MB il ring o l'albero NCCL (da −1.6× a −2.0× da 32 rank in su).
 (Se chiedono: nella tesi Bine è stato portato anche sul meccanismo PAT di NCCL — alla pari con il PAT nativo per i blocchi grandi, più lento per quelli piccoli.)
 -->
 
