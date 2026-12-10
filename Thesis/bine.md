@@ -294,7 +294,7 @@ Una card per collettiva: dove la struttura di Bine si ripaga dentro NCCL.
 -->
 
 ---
-clicks: 4
+clicks: 3
 ---
 
 <div class="kicker">Future work</div>
@@ -306,7 +306,6 @@ clicks: 4
 <!--
 [click] Doppio albero Bine: la root dell'albero singolo ha log₂p figli, quindi un termine di banda che cresce con p — è quello il divario a 64 MB. Il secondo albero esiste per qualsiasi root; la parte difficile è il bilanciamento che fa funzionare il double binary tree di NCCL (ogni rank foglia in un albero, interno nell'altro), che gli alberi Bine, senza arità fissa, non danno gratis.
 [click] Bine gerarchico (ci sto lavorando): varianti che tengono conto della topologia, dentro e tra i nodi. Ad esempio nell'allreduce una reduce-scatter dentro il nodo, poi ogni GPU usa la propria scheda di rete per inviare un pezzo indipendente: su Leonardo 4 GPU e 4 NIC per nodo, tutte usate in parallelo.
-[click] La divisione pos/slice esiste perché le finestre si dimezzano e raddoppiano mentre la partizione di NCCL è fissata prima del kernel. Un ripartizionatore dei channel a run-time permetterebbe trasferimenti a chunk pieni a ogni dimensione, al costo di modifiche al modello dei channel di NCCL.
 [click] Tutti i confronti sono contro il ring e il double binary tree di NCCL: un semplice albero binomiale sugli stessi kernel isolerebbe le distanze più corte di Bine dal guadagno dovuto a un albero in pipeline.
 -->
 
